@@ -12,6 +12,10 @@ public class PrinterService
         "PDF", "XPS", "OneNote", "Fax", "OneDrive", "Send To", "Microsoft Print"
     };
 
+    private static readonly TimeSpan StatusCacheTtl = TimeSpan.FromSeconds(15);
+    private readonly object _statusLock = new();
+    private readonly Dictionary<string, (PrinterInfo? Info, DateTime At)> _statusCache = new();
+
     public List<PrinterInfo> GetInstalledPrinters()
     {
         var result = new List<PrinterInfo>();
@@ -224,13 +228,38 @@ public class PrinterService
     /// Cek status satu printer tertentu (dipakai polling Auto Reconnect - Fase 3 STEP 6).
     /// Reuse GetInstalledPrinters() supaya sumber data konsisten dengan daftar printer di UI.
     /// </summary>
-    public PrinterInfo? GetPrinterStatus(string printerName)
+    public PrinterInfo? GetPrinterStatus(string printerName, bool forceRefresh = false)
     {
         if (string.IsNullOrWhiteSpace(printerName)) return null;
 
+        // Jalur print (PrintManager) memakai cache supaya tidak menjalankan query WMI berat
+        // (semua printer + Win32_Printer) di setiap job. PrinterWatcherService memanggil dengan
+        // forceRefresh = true tiap ~5 detik, jadi cache praktis selalu segar.
+        if (!forceRefresh)
+        {
+            lock (_statusLock)
+            {
+                if (_statusCache.TryGetValue(printerName, out var cached) &&
+                    DateTime.UtcNow - cached.At < StatusCacheTtl)
+                {
+                    return cached.Info;
+                }
+            }
+        }
+
         try
         {
-            return GetInstalledPrinters().FirstOrDefault(p => p.Name == printerName);
+            var info = GetInstalledPrinters().FirstOrDefault(p => p.Name == printerName);
+
+            if (info != null)
+            {
+                lock (_statusLock)
+                {
+                    _statusCache[printerName] = (info, DateTime.UtcNow);
+                }
+            }
+
+            return info;
         }
         catch
         {

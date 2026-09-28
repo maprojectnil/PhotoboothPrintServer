@@ -1,4 +1,6 @@
 ﻿using System.Drawing;
+using System.Diagnostics;
+using System.Drawing.Imaging;
 using System.Drawing.Printing;
 using PhotoboothPrintServer.Models;
 using PhotoboothPrintServer.Utilities;
@@ -26,12 +28,19 @@ public class ImagePrintService
         if (!File.Exists(imagePath))
             throw new FileNotFoundException("File foto tidak ditemukan di server.", imagePath);
 
-        using var image = Image.FromFile(imagePath);
+        var totalWatch = Stopwatch.StartNew();
+
+        // Decode SEKALI di awal ke bitmap memori 32bppPArgb (format tercepat untuk GDI+), supaya
+        // decode JPEG tidak terjadi lazy di tengah PrintPage dan tidak diulang per copy.
+        using var image = LoadDecoded(imagePath);
+        log?.Invoke($"Timing: load+decode {image.Width}x{image.Height} = {totalWatch.ElapsedMilliseconds} ms");
 
         int totalCopies = Math.Max(1, copies);
 
         for (int i = 0; i < totalCopies; i++)
         {
+            var copyWatch = Stopwatch.StartNew();
+
             using var doc = new PrintDocument();
             doc.PrinterSettings.PrinterName = printerName;
 
@@ -42,10 +51,38 @@ public class ImagePrintService
             }
 
             ApplyProfile(doc, profile, image, log);
+            long setupMs = copyWatch.ElapsedMilliseconds;
 
-            doc.PrintPage += (sender, e) => DrawImagePage(e, image, profile, log);
+            // Tanpa dialog progress bawaan .NET (PrintControllerWithStatusDialog) - lebih ringan
+            // dan tidak memunculkan jendela "Printing page 1" di laptop server.
+            doc.PrintController = new StandardPrintController();
+
+            long pageStartMs = -1;
+            doc.PrintPage += (sender, e) =>
+            {
+                pageStartMs = copyWatch.ElapsedMilliseconds;
+                DrawImagePage(e, image, profile, log);
+            };
             doc.Print();
+
+            log?.Invoke(
+                $"Timing copy {i + 1}/{totalCopies}: setup={setupMs} ms, " +
+                $"sampai PrintPage={pageStartMs} ms, total doc.Print={copyWatch.ElapsedMilliseconds} ms");
         }
+
+        log?.Invoke($"Timing: total PrintImage = {totalWatch.ElapsedMilliseconds} ms");
+    }
+
+    private static Bitmap LoadDecoded(string path)
+    {
+        using var src = Image.FromFile(path);
+        var bmp = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppPArgb);
+        bmp.SetResolution(src.HorizontalResolution, src.VerticalResolution);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.DrawImage(src, 0, 0, src.Width, src.Height);
+        }
+        return bmp;
     }
 
     /// <summary>

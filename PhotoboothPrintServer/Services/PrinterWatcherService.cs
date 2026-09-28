@@ -57,7 +57,7 @@ public class PrinterWatcherService : IDisposable
 
                 PrinterInfo? info = string.IsNullOrWhiteSpace(settings.SelectedPrinter)
                     ? null
-                    : _printerService.GetPrinterStatus(settings.SelectedPrinter);
+                    : _printerService.GetPrinterStatus(settings.SelectedPrinter, forceRefresh: true);
 
                 StatusPolled?.Invoke(info);
 
