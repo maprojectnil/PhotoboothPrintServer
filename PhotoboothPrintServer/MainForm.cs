@@ -40,7 +40,11 @@ public partial class MainForm : Form
 
         _printManager = new PrintManager(_printQueue, _settingsService, _profileStore, _historyStore, _printerService);
         _webServer = new WebServerService(_printQueue, _settingsService, _wsBroadcast);
-        _printerWatcher = new PrinterWatcherService(_printerService, _settingsService);
+        _printerWatcher = new PrinterWatcherService(_printerService, _settingsService)
+        {
+            // Jangan query WMI ke spooler saat ada job yang sedang dicetak.
+            ShouldSkipPoll = () => _printManager.CurrentJob != null
+        };
 
         Load += MainForm_Load;
         Resize += MainForm_Resize;

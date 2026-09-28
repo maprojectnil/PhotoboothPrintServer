@@ -20,6 +20,12 @@ public class PrinterWatcherService : IDisposable
     private CancellationTokenSource? _cts;
     private bool? _lastOnline;
 
+    /// <summary>
+    /// Bila mengembalikan true, siklus poll dilewati. Dipakai supaya query WMI ke spooler/printer
+    /// tidak berebut dengan driver saat print job sedang berjalan.
+    /// </summary>
+    public Func<bool>? ShouldSkipPoll { get; set; }
+
     /// <summary>Dipicu setiap siklus poll berhasil, membawa status printer terbaru (untuk update UI/tray rutin).</summary>
     public event Action<PrinterInfo?>? StatusPolled;
 
@@ -53,21 +59,24 @@ public class PrinterWatcherService : IDisposable
         {
             try
             {
-                AppSettings settings = _settingsService.Load();
-
-                PrinterInfo? info = string.IsNullOrWhiteSpace(settings.SelectedPrinter)
-                    ? null
-                    : _printerService.GetPrinterStatus(settings.SelectedPrinter, forceRefresh: true);
-
-                StatusPolled?.Invoke(info);
-
-                bool currentOnline = info?.IsOnline ?? false;
-                if (_lastOnline.HasValue && _lastOnline.Value != currentOnline && info != null)
+                if (ShouldSkipPoll?.Invoke() != true)
                 {
-                    StatusChanged?.Invoke(info);
-                }
+                    AppSettings settings = _settingsService.Load();
 
-                _lastOnline = currentOnline;
+                    PrinterInfo? info = string.IsNullOrWhiteSpace(settings.SelectedPrinter)
+                        ? null
+                        : _printerService.GetPrinterStatus(settings.SelectedPrinter, forceRefresh: true);
+
+                    StatusPolled?.Invoke(info);
+
+                    bool currentOnline = info?.IsOnline ?? false;
+                    if (_lastOnline.HasValue && _lastOnline.Value != currentOnline && info != null)
+                    {
+                        StatusChanged?.Invoke(info);
+                    }
+
+                    _lastOnline = currentOnline;
+                }
             }
             catch
             {

@@ -12,7 +12,7 @@ public class PrinterService
         "PDF", "XPS", "OneNote", "Fax", "OneDrive", "Send To", "Microsoft Print"
     };
 
-    private static readonly TimeSpan StatusCacheTtl = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan StatusCacheTtl = TimeSpan.FromSeconds(120);
     private readonly object _statusLock = new();
     private readonly Dictionary<string, (PrinterInfo? Info, DateTime At)> _statusCache = new();
 

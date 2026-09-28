@@ -1,0 +1,313 @@
+diff --git a/PhotoboothPrintServer/MainForm.cs b/PhotoboothPrintServer/MainForm.cs
+index fb75e61..7f0c8c8 100644
+--- a/PhotoboothPrintServer/MainForm.cs
++++ b/PhotoboothPrintServer/MainForm.cs
+@@ -40,7 +40,11 @@ public partial class MainForm : Form
+ 
+         _printManager = new PrintManager(_printQueue, _settingsService, _profileStore, _historyStore, _printerService);
+         _webServer = new WebServerService(_printQueue, _settingsService, _wsBroadcast);
+-        _printerWatcher = new PrinterWatcherService(_printerService, _settingsService);
++        _printerWatcher = new PrinterWatcherService(_printerService, _settingsService)
++        {
++            // Jangan query WMI ke spooler saat ada job yang sedang dicetak.
++            ShouldSkipPoll = () => _printManager.CurrentJob != null
++        };
+ 
+         Load += MainForm_Load;
+         Resize += MainForm_Resize;
+diff --git a/PhotoboothPrintServer/Services/ImagePrintService.cs b/PhotoboothPrintServer/Services/ImagePrintService.cs
+index 772a501..0cec768 100644
+--- a/PhotoboothPrintServer/Services/ImagePrintService.cs
++++ b/PhotoboothPrintServer/Services/ImagePrintService.cs
+@@ -1,5 +1,7 @@
+-﻿using System.Drawing;
++﻿using System.Collections.Concurrent;
++using System.Drawing;
+ using System.Diagnostics;
++using System.Drawing.Drawing2D;
+ using System.Drawing.Imaging;
+ using System.Drawing.Printing;
+ using PhotoboothPrintServer.Models;
+@@ -20,6 +22,17 @@ namespace PhotoboothPrintServer.Services;
+ /// </summary>
+ public class ImagePrintService
+ {
++    // true  = semua copy dikirim sebagai SATU print job berisi N halaman: setup driver/DEVMODE,
++    //         StartDoc dan negosiasi spooler hanya terjadi 1x (bukan N x). Ubah ke false untuk
++    //         kembali ke perilaku lama (1 print job per copy).
++    private const bool SinglePrintJobForCopies = true;
++
++    // Gambar dikecilkan SEKALI ke resolusi ini (piksel per inci ukuran cetak) sebelum dikirim ke
++    // driver. Foto 12 MP untuk kertas 4R (102x152 mm) cuma butuh ~1200x1800 piksel pada 300 dpi;
++    // selebihnya cuma membebani spooler + rasterisasi driver. Naikkan (mis. 360) bila ingin
++    // lebih tajam, atau isi 0 untuk mematikan pengecilan.
++    private const double SourceDpiForPrinter = 300.0;
++
+     public void PrintImage(string printerName, string imagePath, int copies, PrinterProfile? profile = null, Action<string>? log = null)
+     {
+         if (string.IsNullOrWhiteSpace(printerName))
+@@ -30,16 +43,21 @@ public class ImagePrintService
+ 
+         var totalWatch = Stopwatch.StartNew();
+ 
+-        // Decode SEKALI di awal ke bitmap memori 32bppPArgb (format tercepat untuk GDI+), supaya
+-        // decode JPEG tidak terjadi lazy di tengah PrintPage dan tidak diulang per copy.
++        // Decode SEKALI di awal ke bitmap memori 24bppRgb (tanpa alpha), supaya decode JPEG tidak
++        // terjadi lazy di tengah PrintPage dan tidak diulang per copy. Tanpa kanal alpha, GDI+
++        // tidak perlu jalur komposit alpha yang membengkakkan data yang dikirim ke spooler.
+         using var image = LoadDecoded(imagePath);
+         log?.Invoke($"Timing: load+decode {image.Width}x{image.Height} = {totalWatch.ElapsedMilliseconds} ms");
+ 
++        using var cache = new PrintBitmapCache(image);
++
+         int totalCopies = Math.Max(1, copies);
++        int jobs = SinglePrintJobForCopies ? 1 : totalCopies;
++        int pagesPerJob = SinglePrintJobForCopies ? totalCopies : 1;
+ 
+-        for (int i = 0; i < totalCopies; i++)
++        for (int j = 0; j < jobs; j++)
+         {
+-            var copyWatch = Stopwatch.StartNew();
++            var jobWatch = Stopwatch.StartNew();
+ 
+             using var doc = new PrintDocument();
+             doc.PrinterSettings.PrinterName = printerName;
+@@ -51,23 +69,28 @@ public class ImagePrintService
+             }
+ 
+             ApplyProfile(doc, profile, image, log);
+-            long setupMs = copyWatch.ElapsedMilliseconds;
++            long setupMs = jobWatch.ElapsedMilliseconds;
+ 
+-            // Tanpa dialog progress bawaan .NET (PrintControllerWithStatusDialog) - lebih ringan
+-            // dan tidak memunculkan jendela "Printing page 1" di laptop server.
++            // Tanpa dialog progress bawaan .NET (PrintControllerWithStatusDialog).
+             doc.PrintController = new StandardPrintController();
+ 
+-            long pageStartMs = -1;
++            int pagesDone = 0;
++            long firstPageMs = -1;
+             doc.PrintPage += (sender, e) =>
+             {
+-                pageStartMs = copyWatch.ElapsedMilliseconds;
+-                DrawImagePage(e, image, profile, log);
++                if (pagesDone == 0) firstPageMs = jobWatch.ElapsedMilliseconds;
++
++                // Log detail hanya untuk halaman pertama supaya log tidak banjir saat banyak copy.
++                DrawImagePage(e, image, cache, profile, pagesDone == 0 ? log : null);
++
++                pagesDone++;
++                e.HasMorePages = pagesDone < pagesPerJob;
+             };
+             doc.Print();
+ 
+             log?.Invoke(
+-                $"Timing copy {i + 1}/{totalCopies}: setup={setupMs} ms, " +
+-                $"sampai PrintPage={pageStartMs} ms, total doc.Print={copyWatch.ElapsedMilliseconds} ms");
++                $"Timing job {j + 1}/{jobs} ({pagesPerJob} halaman): setup={setupMs} ms, " +
++                $"sampai PrintPage={firstPageMs} ms, total doc.Print={jobWatch.ElapsedMilliseconds} ms");
+         }
+ 
+         log?.Invoke($"Timing: total PrintImage = {totalWatch.ElapsedMilliseconds} ms");
+@@ -76,15 +99,71 @@ public class ImagePrintService
+     private static Bitmap LoadDecoded(string path)
+     {
+         using var src = Image.FromFile(path);
+-        var bmp = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppPArgb);
++        var bmp = new Bitmap(src.Width, src.Height, PixelFormat.Format24bppRgb);
+         bmp.SetResolution(src.HorizontalResolution, src.VerticalResolution);
+         using (var g = Graphics.FromImage(bmp))
+         {
++            g.Clear(Color.White); // PNG transparan dikomposit ke putih (24bpp tidak punya alpha)
+             g.DrawImage(src, 0, 0, src.Width, src.Height);
+         }
+         return bmp;
+     }
+ 
++    /// <summary>
++    /// Menyimpan salinan gambar yang sudah dikecilkan ke resolusi cetak (SourceDpiForPrinter)
++    /// sesuai ukuran fisik yang akan digambar. Dihitung sekali, dipakai ulang semua halaman/copy.
++    /// Tidak pernah membesarkan gambar; kalau pengecilan tidak berarti, memakai gambar asli.
++    /// </summary>
++    private sealed class PrintBitmapCache : IDisposable
++    {
++        private readonly Bitmap _original;
++        private Bitmap? _resized;
++        private int _resizedW, _resizedH;
++
++        public PrintBitmapCache(Bitmap original) => _original = original;
++
++        public Image Get(double drawWidthMm, double drawHeightMm)
++        {
++            if (SourceDpiForPrinter <= 0) return _original;
++
++            double targetW = drawWidthMm / PrintSizeCalculator.MmPerInch * SourceDpiForPrinter;
++            double targetH = drawHeightMm / PrintSizeCalculator.MmPerInch * SourceDpiForPrinter;
++            if (targetW < 1 || targetH < 1) return _original;
++
++            // Skala seragam (aspect ratio asli dijaga); ambil yang terbesar supaya kedua sisi >= target.
++            double scale = Math.Max(targetW / _original.Width, targetH / _original.Height);
++            if (scale >= 0.8) return _original; // sumber sudah sekitar ukuran target, tidak perlu resample
++
++            int w = Math.Max(1, (int)Math.Round(_original.Width * scale));
++            int h = Math.Max(1, (int)Math.Round(_original.Height * scale));
++
++            if (_resized != null && _resizedW == w && _resizedH == h) return _resized;
++
++            _resized?.Dispose();
++
++            var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
++            bmp.SetResolution((float)SourceDpiForPrinter, (float)SourceDpiForPrinter);
++            using (var g = Graphics.FromImage(bmp))
++            using (var attrs = new ImageAttributes())
++            {
++                attrs.SetWrapMode(WrapMode.TileFlipXY); // hindari tepi pudar/halo saat resample
++                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
++                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
++                g.SmoothingMode = SmoothingMode.HighQuality;
++                g.CompositingQuality = CompositingQuality.HighQuality;
++                g.DrawImage(_original, new Rectangle(0, 0, w, h),
++                    0, 0, _original.Width, _original.Height, GraphicsUnit.Pixel, attrs);
++            }
++
++            _resized = bmp;
++            _resizedW = w;
++            _resizedH = h;
++            return _resized;
++        }
++
++        public void Dispose() => _resized?.Dispose();
++    }
++
+     /// <summary>
+     /// Menerapkan Printer Profile ke PrintDocument. Setiap opsi hanya diterapkan jika
+     /// benar-benar tersedia di driver printer yang aktif (tidak dipaksakan).
+@@ -222,10 +301,30 @@ public class ImagePrintService
+     /// Tidak hardcode nama per merk printer - murni baca dimensi &amp; HardMarginX/Y asli dari
+     /// driver Windows, jadi generik untuk printer apa pun (termasuk Epson L8050).
+     /// </summary>
++    // Hasil pencarian paper size borderless di-cache per (printer, ukuran target): probe hard margin
++    // membuat PageSettings + device context ke driver untuk SETIAP kandidat (lambat di driver Epson)
++    // dan hasilnya selalu sama untuk kombinasi yang sama.
++    private static readonly ConcurrentDictionary<string, (string PaperName, double HmX, double HmY)> BorderlessPaperCache = new();
++
+     private static bool TryFindBestBorderlessPaperSize(
+         PrinterSettings settings, double targetWidthMm, double targetHeightMm,
+         out PaperSize? bestMatch, out double hardMarginXMm, out double hardMarginYMm)
+     {
++        string cacheKey = $"{settings.PrinterName}|{targetWidthMm:0.##}x{targetHeightMm:0.##}";
++        if (BorderlessPaperCache.TryGetValue(cacheKey, out var cached))
++        {
++            foreach (PaperSize size in settings.PaperSizes)
++            {
++                if (size.PaperName == cached.PaperName)
++                {
++                    bestMatch = size;
++                    hardMarginXMm = cached.HmX;
++                    hardMarginYMm = cached.HmY;
++                    return true;
++                }
++            }
++        }
++
+         const double sizeToleranceMm = 3.0; // toleransi pembulatan ukuran kertas vs Print Size
+ 
+         PaperSize? best = null;
+@@ -263,6 +362,9 @@ public class ImagePrintService
+             }
+         }
+ 
++        if (best != null)
++            BorderlessPaperCache[cacheKey] = (best.PaperName, bestHmX, bestHmY);
++
+         bestMatch = best;
+         hardMarginXMm = bestHmX;
+         hardMarginYMm = bestHmY;
+@@ -317,7 +419,7 @@ public class ImagePrintService
+     /// image.Width/Height, MarginBounds, atau PrintableArea - hanya dari
+     /// PrinterProfile.PrintWidthMm/PrintHeightMm (lihat audit butir 5 &amp; 16).
+     /// </summary>
+-    private static void DrawImagePage(PrintPageEventArgs e, Image image, PrinterProfile? profile, Action<string>? log)
++    private static void DrawImagePage(PrintPageEventArgs e, Image image, PrintBitmapCache cache, PrinterProfile? profile, Action<string>? log)
+     {
+         if (e.Graphics == null) return;
+ 
+@@ -436,8 +538,11 @@ public class ImagePrintService
+             $"Calculated Draw Size: {result.DrawRect.Width:0.0} x {result.DrawRect.Height:0.0} mm | " +
+             $"Printable Area: {printableAreaMm.Width:0.0} x {printableAreaMm.Height:0.0} mm");
+ 
++        // Pakai salinan yang sudah dikecilkan ke resolusi cetak (lihat PrintBitmapCache).
++        var drawSource = cache.Get(result.DrawRect.Width, result.DrawRect.Height);
++
+         e.Graphics.DrawImage(
+-            image,
++            drawSource,
+             (float)result.DrawRect.X,
+             (float)result.DrawRect.Y,
+             (float)result.DrawRect.Width,
+diff --git a/PhotoboothPrintServer/Services/PrinterService.cs b/PhotoboothPrintServer/Services/PrinterService.cs
+index 96c7efe..93f151c 100644
+--- a/PhotoboothPrintServer/Services/PrinterService.cs
++++ b/PhotoboothPrintServer/Services/PrinterService.cs
+@@ -12,7 +12,7 @@ public class PrinterService
+         "PDF", "XPS", "OneNote", "Fax", "OneDrive", "Send To", "Microsoft Print"
+     };
+ 
+-    private static readonly TimeSpan StatusCacheTtl = TimeSpan.FromSeconds(15);
++    private static readonly TimeSpan StatusCacheTtl = TimeSpan.FromSeconds(120);
+     private readonly object _statusLock = new();
+     private readonly Dictionary<string, (PrinterInfo? Info, DateTime At)> _statusCache = new();
+ 
+diff --git a/PhotoboothPrintServer/Services/PrinterWatcherService.cs b/PhotoboothPrintServer/Services/PrinterWatcherService.cs
+index 296b078..67f9fa2 100644
+--- a/PhotoboothPrintServer/Services/PrinterWatcherService.cs
++++ b/PhotoboothPrintServer/Services/PrinterWatcherService.cs
+@@ -20,6 +20,12 @@ public class PrinterWatcherService : IDisposable
+     private CancellationTokenSource? _cts;
+     private bool? _lastOnline;
+ 
++    /// <summary>
++    /// Bila mengembalikan true, siklus poll dilewati. Dipakai supaya query WMI ke spooler/printer
++    /// tidak berebut dengan driver saat print job sedang berjalan.
++    /// </summary>
++    public Func<bool>? ShouldSkipPoll { get; set; }
++
+     /// <summary>Dipicu setiap siklus poll berhasil, membawa status printer terbaru (untuk update UI/tray rutin).</summary>
+     public event Action<PrinterInfo?>? StatusPolled;
+ 
+@@ -53,21 +59,24 @@ public class PrinterWatcherService : IDisposable
+         {
+             try
+             {
+-                AppSettings settings = _settingsService.Load();
++                if (ShouldSkipPoll?.Invoke() != true)
++                {
++                    AppSettings settings = _settingsService.Load();
+ 
+-                PrinterInfo? info = string.IsNullOrWhiteSpace(settings.SelectedPrinter)
+-                    ? null
+-                    : _printerService.GetPrinterStatus(settings.SelectedPrinter, forceRefresh: true);
++                    PrinterInfo? info = string.IsNullOrWhiteSpace(settings.SelectedPrinter)
++                        ? null
++                        : _printerService.GetPrinterStatus(settings.SelectedPrinter, forceRefresh: true);
+ 
+-                StatusPolled?.Invoke(info);
++                    StatusPolled?.Invoke(info);
+ 
+-                bool currentOnline = info?.IsOnline ?? false;
+-                if (_lastOnline.HasValue && _lastOnline.Value != currentOnline && info != null)
+-                {
+-                    StatusChanged?.Invoke(info);
+-                }
++                    bool currentOnline = info?.IsOnline ?? false;
++                    if (_lastOnline.HasValue && _lastOnline.Value != currentOnline && info != null)
++                    {
++                        StatusChanged?.Invoke(info);
++                    }
+ 
+-                _lastOnline = currentOnline;
++                    _lastOnline = currentOnline;
++                }
+             }
+             catch
+             {
