@@ -11,6 +11,8 @@ namespace PhotoboothPrintServer.Services;
 public class PrintQueueService
 {
     private readonly ConcurrentQueue<PrintJob> _pending = new();
+    // Job yang dikembalikan karena printer error/offline: diambil lebih dulu dari antrean biasa.
+    private readonly ConcurrentQueue<PrintJob> _retry = new();
     private readonly ConcurrentDictionary<string, PrintJob> _allJobs = new();
     private int _counter = 0;
 
@@ -54,12 +56,32 @@ public class PrintQueueService
     /// </summary>
     public void NotifyStatusChanged(PrintJob job) => JobStatusChanged?.Invoke(job);
 
-    public bool TryDequeue(out PrintJob? job) => _pending.TryDequeue(out job);
+    public bool TryDequeue(out PrintJob? job)
+    {
+        if (_retry.TryDequeue(out job)) return true;
+        return _pending.TryDequeue(out job);
+    }
+
+    /// <summary>
+    /// Mengembalikan job ke antrean server (mis. printer-nya error sebelum job mulai dicetak)
+    /// supaya diambil printer lain. Diprioritaskan di depan job baru.
+    /// </summary>
+    public void Requeue(PrintJob job)
+    {
+        job.Status = PrintJobStatus.Queued;
+        job.AssignedPrinter = null;
+        job.StartedAt = null;
+        _retry.Enqueue(job);
+
+        LogMessage?.Invoke($"Job {job.JobId} dikembalikan ke antrean server.");
+        QueueChanged?.Invoke();
+        JobStatusChanged?.Invoke(job);
+    }
 
     public PrintJob? GetJob(string jobId) =>
         _allJobs.TryGetValue(jobId, out var job) ? job : null;
 
-    public int PendingCount => _pending.Count;
+    public int PendingCount => _pending.Count + _retry.Count;
 
     public List<PrintJob> GetAllJobs() =>
         _allJobs.Values.OrderBy(j => j.CreatedAt).ToList();

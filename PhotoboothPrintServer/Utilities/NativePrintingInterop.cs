@@ -16,7 +16,7 @@ namespace PhotoboothPrintServer.Utilities;
 /// fitur Paper Size/Borderless yang sudah berjalan tidak ikut rusak kalau Media Type gagal
 /// diterapkan pada driver tertentu.
 /// </summary>
-internal static class NativePrintingInterop
+internal static partial class NativePrintingInterop
 {
     // PENTING: nilai ini SEBELUMNYA TERTUKAR (34/35 tertukar) di versi sebelumnya - itu
     // penyebab pasti crash STATUS_HEAP_CORRUPTION (0xc0000374). DC_MEDIATYPES dipakai untuk

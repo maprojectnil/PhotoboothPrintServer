@@ -1,97 +1,100 @@
-﻿using PhotoboothPrintServer.Configuration;
+using PhotoboothPrintServer.Configuration;
 using PhotoboothPrintServer.Models;
 
 namespace PhotoboothPrintServer.Services;
 
 /// <summary>
-/// Memantau status printer aktif secara berkala (polling) agar UI dan System Tray bisa
-/// mendeteksi printer dicabut/offline maupun tersambung kembali secara otomatis,
-/// tanpa perlu restart aplikasi maupun aksi manual dari user.
+/// Status printer aktif, TANPA polling berkala: tidak ada query WMI di latar belakang yang
+/// bersaing dengan driver saat mencetak. Pengecekan hanya terjadi saat diminta
+/// (CheckNow: startup, tombol refresh) atau dilaporkan oleh PrintManager saat ia mengecek
+/// printer sebelum mengambil job (lihat ReportAvailability).
 ///
-/// Tidak pernah throw ke caller - kegagalan satu siklus poll diabaikan dan dicoba lagi
-/// di siklus berikutnya, supaya loop watcher tidak pernah berhenti karena error sesaat.
+/// Tidak pernah throw ke caller.
 /// </summary>
 public class PrinterWatcherService : IDisposable
 {
     private readonly PrinterService _printerService;
     private readonly AppSettingsService _settingsService;
-    private readonly TimeSpan _interval;
+    private readonly Dictionary<string, bool> _lastOnline = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _lock = new();
 
-    private CancellationTokenSource? _cts;
-    private bool? _lastOnline;
-
-    /// <summary>
-    /// Bila mengembalikan true, siklus poll dilewati. Dipakai supaya query WMI ke spooler/printer
-    /// tidak berebut dengan driver saat print job sedang berjalan.
-    /// </summary>
-    public Func<bool>? ShouldSkipPoll { get; set; }
-
-    /// <summary>Dipicu setiap siklus poll berhasil, membawa status printer terbaru (untuk update UI/tray rutin).</summary>
+    /// <summary>Dipicu setiap printer selesai dicek (membawa nama printer lewat PrinterInfo.Name).</summary>
     public event Action<PrinterInfo?>? StatusPolled;
 
-    /// <summary>Dipicu HANYA saat status online/offline printer BERUBAH (edge, bukan tiap poll) - untuk log.</summary>
+    /// <summary>Dipicu HANYA saat status online/offline sebuah printer BERUBAH - untuk log.</summary>
     public event Action<PrinterInfo>? StatusChanged;
 
-    public PrinterWatcherService(PrinterService printerService, AppSettingsService settingsService, TimeSpan? interval = null)
+    public PrinterWatcherService(PrinterService printerService, AppSettingsService settingsService)
     {
         _printerService = printerService;
         _settingsService = settingsService;
-        _interval = interval ?? TimeSpan.FromSeconds(5);
     }
 
-    public void Start()
-    {
-        if (_cts != null) return; // sudah berjalan
+    /// <summary>Cek awal sekali di latar belakang (bukan loop).</summary>
+    public void Start() => _ = Task.Run(CheckNow);
 
-        _cts = new CancellationTokenSource();
-        _ = Task.Run(() => PollLoopAsync(_cts.Token));
-    }
+    public void Stop() { }
 
-    public void Stop()
+    /// <summary>
+    /// Cek status semua printer aktif sekarang juga (WMI, hanya saat dipanggil). Dipanggil dari
+    /// startup dan tombol Refresh; tidak untuk dipanggil berulang di latar belakang.
+    /// </summary>
+    public void CheckNow()
     {
-        _cts?.Cancel();
-        _cts = null;
-    }
-
-    private async Task PollLoopAsync(CancellationToken token)
-    {
-        while (!token.IsCancellationRequested)
+        try
         {
-            try
+            AppSettings settings = _settingsService.Load();
+
+            if (settings.ActivePrinters.Count == 0)
             {
-                if (ShouldSkipPoll?.Invoke() != true)
-                {
-                    AppSettings settings = _settingsService.Load();
-
-                    PrinterInfo? info = string.IsNullOrWhiteSpace(settings.SelectedPrinter)
-                        ? null
-                        : _printerService.GetPrinterStatus(settings.SelectedPrinter, forceRefresh: true);
-
-                    StatusPolled?.Invoke(info);
-
-                    bool currentOnline = info?.IsOnline ?? false;
-                    if (_lastOnline.HasValue && _lastOnline.Value != currentOnline && info != null)
-                    {
-                        StatusChanged?.Invoke(info);
-                    }
-
-                    _lastOnline = currentOnline;
-                }
-            }
-            catch
-            {
-                // Diabaikan - dicoba lagi di siklus poll berikutnya.
+                StatusPolled?.Invoke(null);
+                return;
             }
 
-            try
+            foreach (string name in settings.ActivePrinters)
             {
-                await Task.Delay(_interval, token);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
+                PrinterInfo? info = _printerService.GetPrinterStatus(name, forceRefresh: true);
+                Publish(name, info);
             }
         }
+        catch
+        {
+            // Diabaikan; user bisa menekan Refresh lagi.
+        }
+    }
+
+    /// <summary>
+    /// Dilaporkan PrintManager saat cek ringan sebelum job menemukan printer siap/tidak siap,
+    /// supaya UI/tray ikut diperbarui tanpa polling.
+    /// </summary>
+    public void ReportAvailability(string printerName, bool available, string statusText)
+    {
+        var info = new PrinterInfo
+        {
+            Name = printerName,
+            IsOnline = available,
+            IsReady = available,
+            StatusText = statusText
+        };
+        Publish(printerName, info);
+    }
+
+    private void Publish(string name, PrinterInfo? info)
+    {
+        bool changed = false;
+
+        if (info != null)
+        {
+            lock (_lock)
+            {
+                bool online = info.IsOnline;
+                changed = _lastOnline.TryGetValue(name, out bool prev) && prev != online;
+                _lastOnline[name] = online;
+            }
+        }
+
+        StatusPolled?.Invoke(info);
+        if (changed && info != null) StatusChanged?.Invoke(info);
     }
 
     public void Dispose() => Stop();

@@ -39,12 +39,9 @@ public partial class MainForm : Form
         InitializeComponent();
 
         _printManager = new PrintManager(_printQueue, _settingsService, _profileStore, _historyStore, _printerService);
-        _webServer = new WebServerService(_printQueue, _settingsService, _wsBroadcast);
-        _printerWatcher = new PrinterWatcherService(_printerService, _settingsService)
-        {
-            // Jangan query WMI ke spooler saat ada job yang sedang dicetak.
-            ShouldSkipPoll = () => _printManager.CurrentJob != null
-        };
+        _webServer = new WebServerService(_printQueue, _settingsService, _wsBroadcast, _printManager);
+        // Tanpa polling berkala: status diperbarui saat ada job, saat startup, atau tombol Refresh.
+        _printerWatcher = new PrinterWatcherService(_printerService, _settingsService);
 
         Load += MainForm_Load;
         Resize += MainForm_Resize;
@@ -65,6 +62,8 @@ public partial class MainForm : Form
         _printQueue.LogMessage += AppendLog;
         _printManager.LogMessage += AppendLog;
         _printManager.StateChanged += PrintManager_StateChanged;
+        _printManager.PrinterAvailabilityChanged += (name, available, text) =>
+            _printerWatcher.ReportAvailability(name, available, text);
         _mdnsService.LogMessage += AppendLog;
         _wsBroadcast.LogMessage += AppendLog;
         _printQueue.JobStatusChanged += job => _ = _wsBroadcast.BroadcastJobStatusAsync(job);
@@ -398,6 +397,7 @@ public partial class MainForm : Form
     private void btnRefresh_Click(object? sender, EventArgs e)
     {
         RefreshPrinterList();
+        _ = Task.Run(_printerWatcher.CheckNow);
     }
 
     private void RefreshPrinterList()
@@ -462,7 +462,9 @@ public partial class MainForm : Form
         UpdatePrinterDetails(selected);
 
         _settings.SelectedPrinter = selected.Name;
+        _settings.ActivePrinters = new List<string> { selected.Name };
         _settingsService.Save(_settings);
+        _printManager.SyncWorkers();
     }
 
     private void UpdatePrinterDetails(PrinterInfo? printer)
@@ -914,8 +916,12 @@ public partial class MainForm : Form
     private void RefreshQueueUi()
     {
         lblQueueLengthValue.Text = _printQueue.PendingCount.ToString();
-        lblCurrentJobValue.Text = _printManager.CurrentJob != null
-            ? $"{_printManager.CurrentJob.JobId} ({_printManager.CurrentJob.FileName})"
+        var activeJobs = _printManager.GetActiveJobs();
+        lblCurrentJobValue.Text = activeJobs.Count > 0
+            ? string.Join("; ", activeJobs.Select(j =>
+                string.IsNullOrEmpty(j.AssignedPrinter)
+                    ? $"{j.JobId} ({j.FileName})"
+                    : $"{j.JobId} ({j.FileName}) @ {j.AssignedPrinter}"))
             : "-";
         lblTotalPrintedValue.Text = _printManager.TotalPrinted.ToString();
         lblTotalFailedValue.Text = _printManager.TotalFailed.ToString();

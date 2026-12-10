@@ -24,7 +24,9 @@ public class AppSettingsService
                 return new AppSettings();
 
             string json = File.ReadAllText(_settingsPath);
-            return JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            settings.Normalize();
+            return settings;
         }
         catch
         {

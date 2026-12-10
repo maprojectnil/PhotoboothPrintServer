@@ -85,6 +85,7 @@ public class WebSocketBroadcastService
             copies = job.Copies,
             status = job.Status.ToString().ToLowerInvariant(),
             errorMessage = job.ErrorMessage,
+            assignedPrinter = job.AssignedPrinter,
             updatedAt = DateTime.Now
         });
 

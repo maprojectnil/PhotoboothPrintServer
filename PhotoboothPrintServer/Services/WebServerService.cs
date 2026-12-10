@@ -22,6 +22,7 @@ public class WebServerService
     private readonly PrintQueueService _queue;
     private readonly AppSettingsService _settingsService;
     private readonly WebSocketBroadcastService _wsBroadcast;
+    private readonly PrintManager? _manager;
     private readonly string _incomingFolder;
 
     private WebApplication? _app;
@@ -29,8 +30,13 @@ public class WebServerService
     public bool IsRunning { get; private set; }
     public string? LastError { get; private set; }
 
-    public WebServerService(PrintQueueService queue, AppSettingsService settingsService, WebSocketBroadcastService wsBroadcast)
+    public WebServerService(
+        PrintQueueService queue,
+        AppSettingsService settingsService,
+        WebSocketBroadcastService wsBroadcast,
+        PrintManager? manager = null)
     {
+        _manager = manager;
         _queue = queue;
         _settingsService = settingsService;
         _wsBroadcast = wsBroadcast;
@@ -127,13 +133,30 @@ public class WebServerService
         app.MapGet("/status", () =>
         {
             AppSettings settings = _settingsService.Load();
-            bool hasPrinter = !string.IsNullOrWhiteSpace(settings.SelectedPrinter);
+            bool hasPrinter = settings.ActivePrinters.Count > 0;
+
+            var printers = settings.ActivePrinters.Select(name =>
+            {
+                var state = _manager?.GetPrinterState(name);
+                return new
+                {
+                    name,
+                    status = state == null || state.Available ? "ready" : "offline",
+                    statusText = state?.StatusText ?? "Ready",
+                    spoolerJobs = state?.SpoolerJobs ?? 0,
+                    activeJobs = _manager?.GetActiveJobs(name).Select(j => j.JobId).ToArray() ?? Array.Empty<string>()
+                };
+            }).ToList();
+
+            bool anyReady = printers.Any(p => p.status == "ready");
 
             return Results.Json(new
             {
                 server = "running",
-                printer = hasPrinter ? settings.SelectedPrinter : "(belum dipilih)",
-                printerStatus = hasPrinter ? "ready" : "not-configured",
+                // Field lama (printer tunggal) dipertahankan untuk kompatibilitas client lama.
+                printer = hasPrinter ? settings.ActivePrinters[0] : "(belum dipilih)",
+                printerStatus = !hasPrinter ? "not-configured" : (anyReady ? "ready" : "offline"),
+                printers,
                 queueLength = _queue.PendingCount,
                 webSocketClients = _wsBroadcast.ConnectedClients
             });
@@ -154,7 +177,8 @@ public class WebServerService
                 createdAt = job.CreatedAt,
                 startedAt = job.StartedAt,
                 completedAt = job.CompletedAt,
-                errorMessage = job.ErrorMessage
+                errorMessage = job.ErrorMessage,
+                assignedPrinter = job.AssignedPrinter
             });
         });
 
