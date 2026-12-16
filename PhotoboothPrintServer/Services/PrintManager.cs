@@ -317,6 +317,7 @@ public class PrintManager
             // Dilacak di latar belakang supaya worker bisa langsung mengisi slot berikutnya.
             // Pakai token manager (bukan token worker): job yang sudah di spooler tetap dilacak
             // walau printernya dinonaktifkan.
+            RefreshSpoolerCount(printer);
             var managerToken = _cts?.Token ?? token;
             _ = Task.Run(() => TrackCompletionAsync(job, printer, profile, mine, managerToken));
         }
@@ -382,6 +383,7 @@ public class PrintManager
 
                             _activeJobs.TryRemove(job.JobId, out _);
                             _queue.Requeue(job);
+                            RefreshSpoolerCount(printer);
                             StateChanged?.Invoke();
                             return;
                         }
@@ -438,6 +440,7 @@ public class PrintManager
 
         _queue.NotifyStatusChanged(job);
         SaveHistoryEntry(job, job.AssignedPrinter ?? printer, profile);
+        RefreshSpoolerCount(printer);
         StateChanged?.Invoke();
     }
 
@@ -446,6 +449,14 @@ public class PrintManager
     private void UpdateState(string printer, bool available, string text, int spoolerJobs)
     {
         _states[printer] = new PrinterRuntimeState(available, text, spoolerJobs);
+    }
+
+    /// <summary>Perbarui jumlah job di spooler printer ini (dipanggil saat job dikirim/selesai) supaya UI tidak menampilkan angka basi.</summary>
+    private void RefreshSpoolerCount(string printer)
+    {
+        int count = NativePrintingInterop.GetSpoolerJobCount(printer);
+        _states.TryGetValue(printer, out var old);
+        UpdateState(printer, old?.Available ?? true, old?.StatusText ?? "Ready", count);
     }
 
     private void SetAvailability(string printer, bool available, string text)

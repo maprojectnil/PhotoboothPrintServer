@@ -4,15 +4,27 @@
 		<OutputType>WinExe</OutputType>
 		<TargetFramework>net8.0-windows</TargetFramework>
 		<Nullable>enable</Nullable>
+		<UseWPF>true</UseWPF>
+		<!-- WinForms tetap aktif hanya untuk NotifyIcon (tray) -->
 		<UseWindowsForms>true</UseWindowsForms>
+		<!-- App.xaml menghasilkan Main sendiri; pakai Main di Program.cs -->
+		<StartupObject>PhotoboothPrintServer.Program</StartupObject>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<RootNamespace>PhotoboothPrintServer</RootNamespace>
 		<AssemblyName>PhotoboothPrintServer</AssemblyName>
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- Hindari tipe ambigu (Application, MessageBox, Color, Image) antara WPF dan WinForms -->
+		<Using Remove="System.Windows.Forms" />
+		<Using Remove="System.Drawing" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<!-- Package resmi Microsoft, untuk query status printer via WMI -->
 		<PackageReference Include="System.Management" Version="8.0.0" />
+		<!-- ObservableObject, [ObservableProperty], [RelayCommand] untuk ViewModel WPF -->
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
 		<!-- mDNS / DNS-SD (RFC 6762/6763) - untuk auto discovery Android, fork aktif net-mdns -->
 		<PackageReference Include="Makaretu.Dns.Multicast.New" Version="0.38.0" />
 	</ItemGroup>

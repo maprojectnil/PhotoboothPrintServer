@@ -1,0 +1,220 @@
+<UserControl x:Class="PhotoboothPrintServer.UI.Views.ProfileView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <Style x:Key="PrinterPickItem" TargetType="ListBoxItem">
+      <Setter Property="Margin" Value="0,0,0,10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="bd" Padding="14" CornerRadius="12" BorderThickness="1"
+                    Background="{StaticResource RowBg}" BorderBrush="{StaticResource RowBorder}">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource RowSelectedBg}"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource RowSelectedBorder}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="Margin" Value="0,0,0,6"/>
+    </Style>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="320"/>
+      <ColumnDefinition Width="24"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- ================= Kiri: daftar printer (klik untuk mengatur profilnya) ================= -->
+    <Border Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+      <StackPanel>
+        <TextBlock Text="Printer" Style="{StaticResource CardTitle}"/>
+        <TextBlock Text="Klik printer untuk mengatur profilnya." Style="{StaticResource Caption}" Margin="0,-8,0,12"/>
+        <ListBox ItemsSource="{Binding Printers}" SelectedItem="{Binding SelectedPrinter, Mode=TwoWay}"
+                 Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource PrinterPickItem}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel>
+                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock FontSize="12.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap">
+                  <Run Text="{Binding StatusText, Mode=OneWay}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold"/><Run Text="{Binding SubText, Mode=OneWay}"/>
+                </TextBlock>
+                <TextBlock FontSize="12.5" Foreground="{StaticResource AccentHi}" Text="Aktif untuk mencetak">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsActive}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </Border>
+
+    <!-- ================= Kanan: form profil ================= -->
+    <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="24" DataContext="{Binding Profile}" VerticalAlignment="Top">
+      <Grid>
+        <TextBlock Text="Pilih printer di daftar kiri untuk mengatur profilnya.">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+              <Setter Property="Visibility" Value="Visible"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding HasPrinter}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+
+        <StackPanel Visibility="{Binding HasPrinter, Converter={StaticResource B2V}}">
+
+          <!-- Header: nama printer + aksi -->
+          <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="Profil printer" Style="{StaticResource Caption}"/>
+              <TextBlock Text="{Binding PrinterName}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Test Print" Style="{StaticResource BtnSecondary}" Margin="12,0,8,0" VerticalAlignment="Top"
+                    Command="{Binding DataContext.TestPrintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+            <Grid Grid.Column="2" VerticalAlignment="Top">
+              <Button x:Name="CopyButton" Content="Salin profil ke printer lain" Style="{StaticResource BtnPrimary}"
+                      Command="{Binding OpenCopyCommand}"/>
+              <Popup IsOpen="{Binding IsCopyOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=CopyButton}"
+                     Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                <Border Margin="0,6,0,12" Width="340" Background="{StaticResource Card}" BorderBrush="{StaticResource BorderStrong}"
+                        BorderThickness="1" CornerRadius="14" Padding="18">
+                  <StackPanel>
+                    <TextBlock Text="Salin ke printer" FontWeight="SemiBold" FontSize="15"/>
+                    <TextBlock Text="Menimpa profil printer tujuan. Paper Size dan Paper Type disesuaikan dengan yang tersedia di printer tujuan."
+                               Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,12"/>
+                    <ItemsControl ItemsSource="{Binding CopyTargets}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                    Content="{Binding DisplayName}" Margin="0,0,0,10"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding CopyResult}" Foreground="{StaticResource AccentHi}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                      <Button Content="Batal" Style="{StaticResource BtnSecondary}" Command="{Binding CancelCopyCommand}" Margin="0,0,8,0"/>
+                      <Button Content="Salin" Style="{StaticResource BtnPrimary}" Command="{Binding ConfirmCopyCommand}"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </Popup>
+            </Grid>
+          </Grid>
+          <TextBlock Text="{Binding InfoText}" Style="{StaticResource Caption}" Margin="0,0,0,18"/>
+
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="24"/>
+              <ColumnDefinition Width="200"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Form dua kolom -->
+            <UniformGrid Columns="2">
+              <StackPanel Margin="0,0,12,16">
+                <TextBlock Text="Paper Size" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding PaperSizes}" SelectedItem="{Binding SelectedPaperSize, Mode=TwoWay}"/>
+              </StackPanel>
+              <StackPanel Margin="12,0,0,16">
+                <TextBlock Text="Paper Type" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding PaperTypes}" SelectedIndex="{Binding SelectedPaperTypeIndex, Mode=TwoWay}"/>
+              </StackPanel>
+
+              <StackPanel Margin="0,0,12,16">
+                <TextBlock Text="Print Quality" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding SelectedQuality, Mode=TwoWay}"/>
+              </StackPanel>
+              <StackPanel Margin="12,0,0,16">
+                <TextBlock Text="Color Mode" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding ColorModes}" SelectedItem="{Binding SelectedColorMode, Mode=TwoWay}"/>
+              </StackPanel>
+
+              <StackPanel Margin="0,0,12,16">
+                <TextBlock Text="Orientation" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding Orientations}" SelectedIndex="{Binding SelectedOrientationIndex, Mode=TwoWay}"/>
+              </StackPanel>
+              <StackPanel Margin="12,0,0,16">
+                <TextBlock Text="Print Size" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding PrintSizes}" SelectedItem="{Binding SelectedPrintSize, Mode=TwoWay}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                            Visibility="{Binding IsCustomSize, Converter={StaticResource B2V}}">
+                  <TextBox Width="90" Text="{Binding CustomWidthMm, UpdateSourceTrigger=PropertyChanged}"/>
+                  <TextBlock Text="×" VerticalAlignment="Center" Margin="8,0" Foreground="{StaticResource Muted}"/>
+                  <TextBox Width="90" Text="{Binding CustomHeightMm, UpdateSourceTrigger=PropertyChanged}"/>
+                  <TextBlock Text="mm" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource Muted}"/>
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Margin="0,0,12,16">
+                <TextBlock Text="Scaling" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding Scalings}" SelectedItem="{Binding SelectedScaling, Mode=TwoWay}"/>
+              </StackPanel>
+              <StackPanel Margin="12,0,0,16">
+                <TextBlock Text="Position" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding Positions}" SelectedItem="{Binding SelectedPosition, Mode=TwoWay}"/>
+              </StackPanel>
+
+              <StackPanel Margin="0,0,12,0">
+                <CheckBox Content="Borderless" IsChecked="{Binding Borderless, Mode=TwoWay}"/>
+                <TextBlock Text="{Binding BorderlessNote}" FontSize="12.5" TextWrapping="Wrap" Margin="32,4,0,0">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Foreground" Value="{StaticResource OkText}"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding BorderlessWarn}" Value="True">
+                          <Setter Property="Foreground" Value="{StaticResource AccentHi}"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </StackPanel>
+              <StackPanel Margin="12,0,0,0">
+                <CheckBox Content="Paper Size exact mm" IsChecked="{Binding ExactMm, Mode=TwoWay}"/>
+              </StackPanel>
+            </UniformGrid>
+
+            <!-- Pratinjau ukuran cetak -->
+            <Border Grid.Column="2" Background="{StaticResource Bg}" CornerRadius="12" Padding="14" VerticalAlignment="Top">
+              <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="Pratinjau" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                <Grid Width="180" Height="180">
+                  <Border Width="{Binding PreviewWidth}" Height="{Binding PreviewHeight}" Background="{StaticResource Field}"
+                          BorderBrush="{StaticResource Accent}" BorderThickness="1.5" CornerRadius="4"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Text="{Binding PreviewLabel}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                           TextAlignment="Center" Margin="0,10,0,0"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>
