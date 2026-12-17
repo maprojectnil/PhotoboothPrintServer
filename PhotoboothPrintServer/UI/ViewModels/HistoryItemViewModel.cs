@@ -30,11 +30,11 @@ public class HistoryItemViewModel
 
         if (e.Status == PrintJobStatus.Failed)
         {
-            StatusLabel = "✕ Gagal"; ChipFg = UiRes.Get("ErrText"); ChipBg = UiRes.Get("ErrBg");
+            StatusLabel = "Gagal"; ChipFg = UiRes.Get("ErrText"); ChipBg = UiRes.Get("ErrBg");
         }
         else
         {
-            StatusLabel = "✓ Selesai"; ChipFg = UiRes.Get("OkText"); ChipBg = UiRes.Get("OkBg");
+            StatusLabel = "Selesai"; ChipFg = UiRes.Get("OkText"); ChipBg = UiRes.Get("OkBg");
         }
     }
 }

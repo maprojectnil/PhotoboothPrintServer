@@ -14,6 +14,12 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel vm)
     {
         InitializeComponent();
+
+        // Ukuran awal menyesuaikan layar (maksimal 1180 x 760), bukan angka tetap.
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(1180, area.Width * 0.88);
+        Height = Math.Min(760, area.Height * 0.88);
+
         _vm = vm;
         DataContext = vm;
 

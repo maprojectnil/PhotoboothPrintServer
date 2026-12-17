@@ -1,268 +1,209 @@
 <UserControl x:Class="PhotoboothPrintServer.UI.Views.DashboardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="420"/>
-      <ColumnDefinition Width="24"/>
-      <ColumnDefinition Width="*"/>
-    </Grid.ColumnDefinitions>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <!-- MaxWidth: di layar lebar isi tidak melebar tanpa batas (tetap terpusat). Di layar sempit mengikuti lebar jendela. -->
+    <StackPanel Margin="24,20,24,24" MaxWidth="1200">
 
-    <!-- ================= Kiri: Server Info + Printer aktif ================= -->
-    <StackPanel Grid.Column="0">
+      <TextBlock Text="Dasbor" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
 
-      <Border Style="{StaticResource CardStyle}" Margin="0,0,0,24">
-        <StackPanel>
-          <TextBlock Text="Server Info" Style="{StaticResource CardTitle}"/>
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="90"/>
-              <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-              <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+      <!-- ===== Server ===== -->
+      <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
 
-            <TextBlock Grid.Row="0" Text="Status" Style="{StaticResource Caption}" Margin="0,4,0,12"/>
-            <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource ChipBorder}" Background="{Binding ServerStatusBg}" Margin="0,0,0,12">
-              <TextBlock Text="{Binding ServerStatusText}" Foreground="{Binding ServerStatusFg}" FontSize="12" FontWeight="SemiBold"/>
-            </Border>
+          <StackPanel Margin="0,0,16,0">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+              <Border Style="{StaticResource Badge}" Background="{Binding ServerStatusBg}">
+                <TextBlock Text="{Binding ServerStatusText}" Foreground="{Binding ServerStatusFg}" FontWeight="SemiBold" FontSize="12"/>
+              </Border>
+              <TextBlock Text="Server HTTP API" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+            <TextBlock Text="Alamat untuk tablet" Style="{StaticResource Caption}"/>
+            <TextBlock Text="{Binding ApiUrl}" Style="{StaticResource Mono}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap">
+              <Run Text="Pencarian otomatis (mDNS): "/><Run Text="{Binding MdnsText, Mode=OneWay}" Foreground="{Binding MdnsBrush}"/>
+            </TextBlock>
+          </StackPanel>
 
-            <TextBlock Grid.Row="1" Text="IP" Style="{StaticResource Caption}" Margin="0,0,0,12"/>
-            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding IpAddress}" Style="{StaticResource Mono}" Margin="0,0,0,12"/>
-
-            <TextBlock Grid.Row="2" Text="Port" Style="{StaticResource Caption}" Margin="0,0,0,12"/>
-            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Port}" Style="{StaticResource Mono}" Margin="0,0,0,12"/>
-
-            <TextBlock Grid.Row="3" Text="API URL" Style="{StaticResource Caption}" Margin="0,0,0,12"/>
-            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ApiUrl}" Style="{StaticResource Mono}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-
-            <TextBlock Grid.Row="4" Text="mDNS" Style="{StaticResource Caption}" Margin="0,0,0,16"/>
-            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding MdnsText}" Foreground="{Binding MdnsBrush}"
-                       TextWrapping="Wrap" FontSize="13" Margin="0,0,0,16"/>
-          </Grid>
-
-          <Button Command="{Binding ToggleServerCommand}" IsEnabled="{Binding CanToggleServer}">
+          <Button Grid.Column="1" VerticalAlignment="Top" MinWidth="120" Height="34"
+                  Command="{Binding ToggleServerCommand}" IsEnabled="{Binding CanToggleServer}">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource BtnPrimary}">
-                <Setter Property="Content" Value="Start Server"/>
+                <Setter Property="Content" Value="Jalankan server"/>
                 <Style.Triggers>
                   <DataTrigger Binding="{Binding ServerRunning}" Value="True">
-                    <Setter Property="Content" Value="Stop Server"/>
-                    <Setter Property="Background" Value="{StaticResource DangerBtnBg}"/>
+                    <Setter Property="Content" Value="Hentikan server"/>
+                    <Setter Property="Background" Value="{StaticResource Surface}"/>
                     <Setter Property="Foreground" Value="{StaticResource ErrText}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource DangerBtnBorder}"/>
-                    <Setter Property="BorderThickness" Value="1"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource ErrDot}"/>
                   </DataTrigger>
                 </Style.Triggers>
               </Style>
             </Button.Style>
           </Button>
-        </StackPanel>
+        </Grid>
       </Border>
 
-      <Border Style="{StaticResource CardStyle}">
+      <!-- ===== Ringkasan ===== -->
+      <Grid Margin="0,0,0,12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Panel}" Margin="0,0,6,0" Padding="16,12">
+          <StackPanel>
+            <TextBlock Text="Menunggu di server" Style="{StaticResource Caption}"/>
+            <TextBlock Text="{Binding QueueLength}" FontSize="24" FontWeight="SemiBold"/>
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Style="{StaticResource Panel}" Margin="6,0" Padding="16,12">
+          <StackPanel>
+            <TextBlock Text="Selesai dicetak" Style="{StaticResource Caption}"/>
+            <TextBlock Text="{Binding TotalPrinted}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource OkText}"/>
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Style="{StaticResource Panel}" Margin="6,0,0,0" Padding="16,12">
+          <StackPanel>
+            <TextBlock Text="Gagal" Style="{StaticResource Caption}"/>
+            <TextBlock Text="{Binding TotalFailed}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource ErrText}"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Background="{StaticResource AccentSoft}" CornerRadius="4" Padding="14,10" Margin="0,0,0,12"
+              Visibility="{Binding HasHeldJobs, Converter={StaticResource B2V}}">
+        <TextBlock Text="{Binding HeldBanner}" Foreground="{StaticResource PrintingFg}" TextWrapping="Wrap"/>
+      </Border>
+
+      <!-- ===== Printer ===== -->
+      <Grid Margin="0,12,0,8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
         <StackPanel>
-          <Grid Margin="0,0,0,14">
+          <TextBlock Text="Printer" Style="{StaticResource SectionTitle}"/>
+          <TextBlock Style="{StaticResource Caption}">
+            <Run Text="{Binding ActivePrinterCount, Mode=OneWay}"/><Run Text=" aktif. Beri centang pada printer yang dipakai mencetak."/>
+          </TextBlock>
+        </StackPanel>
+        <Button Grid.Column="1" Content="Deteksi ulang" Style="{StaticResource BtnSecondary}"
+                Command="{Binding RefreshPrintersCommand}" IsEnabled="{Binding CanRefreshPrinters}"/>
+      </Grid>
+
+      <TextBlock Text="Tidak ada printer terdeteksi di komputer ini." Style="{StaticResource Caption}" Margin="0,0,0,8"
+                 Visibility="{Binding HasNoPrinters, Converter={StaticResource B2V}}"/>
+
+      <!-- Kartu printer: WrapPanel, otomatis turun baris sesuai lebar jendela -->
+      <ItemsControl ItemsSource="{Binding Printers}" Margin="0,0,0,12">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource Panel}" Width="330" Margin="0,0,12,12" Padding="14">
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                  <Border Grid.Column="1" Style="{StaticResource Badge}" VerticalAlignment="Top" Background="{Binding StatusBg}">
+                    <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold" FontSize="12"/>
+                  </Border>
+                </Grid>
+
+                <TextBlock Grid.Row="1" Text="{Binding SubText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+
+                <TextBlock Grid.Row="2" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Visibility="{Binding IsActive, Converter={StaticResource B2V}}">
+                  <Run Text="{Binding SpoolerText, Mode=OneWay}"/><Run Text=" · Job: "/><Run Text="{Binding CurrentJobText, Mode=OneWay}"/>
+                </TextBlock>
+
+                <Grid Grid.Row="3" Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <CheckBox Content="Pakai untuk mencetak" IsChecked="{Binding IsActive, Mode=TwoWay}" VerticalAlignment="Center"/>
+                  <Button Grid.Column="1" Content="Atur profil" Style="{StaticResource BtnSecondary}"
+                          Command="{Binding DataContext.ShowProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                          CommandParameter="{Binding}"/>
+                </Grid>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- ===== Antrean ===== -->
+      <TextBlock Text="Antrean cetak" Style="{StaticResource SectionTitle}" Margin="0,4,0,8"/>
+      <Border Style="{StaticResource Panel}" Padding="0">
+        <StackPanel>
+          <Grid Background="{StaticResource SurfaceAlt}">
             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/>
+              <ColumnDefinition Width="92"/><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/>
             </Grid.ColumnDefinitions>
-            <StackPanel>
-              <TextBlock Text="Printer" FontSize="16" FontWeight="SemiBold"/>
-              <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0">
-                <Run Text="{Binding ActivePrinterCount, Mode=OneWay}"/><Run Text=" printer aktif (centang untuk dipakai mencetak)"/>
-              </TextBlock>
-            </StackPanel>
-            <Button Grid.Column="1" Content="Refresh" Style="{StaticResource BtnSecondary}" Height="36"
-                    Command="{Binding RefreshPrintersCommand}" IsEnabled="{Binding CanRefreshPrinters}"/>
+            <TextBlock Text="Job" Style="{StaticResource Caption}" Margin="14,8,0,8"/>
+            <TextBlock Grid.Column="1" Text="File" Style="{StaticResource Caption}" Margin="0,8"/>
+            <TextBlock Grid.Column="2" Text="Copy" Style="{StaticResource Caption}" Margin="0,8"/>
+            <TextBlock Grid.Column="3" Text="Status" Style="{StaticResource Caption}" Margin="0,8"/>
+            <TextBlock Grid.Column="4" Text="Printer" Style="{StaticResource Caption}" Margin="0,8"/>
+            <TextBlock Grid.Column="5" Text="Dibuat" Style="{StaticResource Caption}" Margin="0,8,14,8"/>
           </Grid>
+          <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"/>
 
-          <TextBlock Text="Tidak ada printer terdeteksi di sistem ini." Style="{StaticResource Caption}"
-                     Visibility="{Binding HasNoPrinters, Converter={StaticResource B2V}}"/>
+          <TextBlock Text="Belum ada job." Margin="14,14">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Queue.Count}" Value="0">
+                    <Setter Property="Visibility" Value="Visible"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
 
-          <ItemsControl ItemsSource="{Binding Printers}">
+          <ItemsControl ItemsSource="{Binding Queue}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border Padding="14" CornerRadius="12" BorderThickness="1" Margin="0,0,0,10">
-                  <Border.Style>
-                    <Style TargetType="Border">
-                      <Setter Property="Background" Value="{StaticResource RowBg}"/>
-                      <Setter Property="BorderBrush" Value="{StaticResource RowBorder}"/>
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                          <Setter Property="Background" Value="{StaticResource RowSelectedBg}"/>
-                          <Setter Property="BorderBrush" Value="{StaticResource RowSelectedBorder}"/>
-                        </DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </Border.Style>
-                  <Grid>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="Auto"/>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <CheckBox IsChecked="{Binding IsActive, Mode=TwoWay}" VerticalAlignment="Top"/>
-                    <StackPanel Grid.Column="1" Margin="12,0">
-                      <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                      <TextBlock Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap">
-                        <Run Text="{Binding StatusText, Mode=OneWay}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold"/><Run Text="{Binding SubText, Mode=OneWay}"/>
-                      </TextBlock>
-                      <TextBlock FontSize="12.5" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,2,0,0">
-                        <TextBlock.Style>
-                          <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                              <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter Property="Visibility" Value="Visible"/>
-                              </DataTrigger>
-                            </Style.Triggers>
-                          </Style>
-                        </TextBlock.Style>
-                        <Run Text="{Binding SpoolerText, Mode=OneWay}"/><Run Text="  ·  Job: "/><Run Text="{Binding CurrentJobText, Mode=OneWay}"/>
-                      </TextBlock>
-                    </StackPanel>
-                    <Button Grid.Column="2" Content="Profil" Style="{StaticResource BtnSecondary}" Height="36"
-                            VerticalAlignment="Top"
-                            Command="{Binding DataContext.ShowProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                            CommandParameter="{Binding}"/>
-                  </Grid>
-                </Border>
+                <Grid ToolTip="{Binding ErrorText}" Margin="0,0,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/>
+                    <ColumnDefinition Width="92"/><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding JobId}" Style="{StaticResource Mono}" Margin="14,8,0,8" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" Margin="0,8,8,8" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Copies}" VerticalAlignment="Center"/>
+                  <Border Grid.Column="3" Style="{StaticResource Badge}" Background="{Binding ChipBg}">
+                    <TextBlock Text="{Binding StatusLabel}" Foreground="{Binding ChipFg}" FontSize="12" FontWeight="SemiBold"/>
+                  </Border>
+                  <TextBlock Grid.Column="4" Text="{Binding PrinterText}" TextTrimming="CharacterEllipsis"
+                             Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="5" Text="{Binding CreatedText}" Style="{StaticResource Mono}"
+                             Foreground="{StaticResource Dim}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
       </Border>
     </StackPanel>
-
-    <!-- ================= Kanan: statistik, Print Queue, History, Log ================= -->
-    <StackPanel Grid.Column="2">
-
-      <UniformGrid Columns="3" Margin="0,0,0,24">
-        <Border Style="{StaticResource CardStyle}" Margin="0,0,12,0">
-          <StackPanel>
-            <TextBlock Text="Di antrean server" Style="{StaticResource Caption}"/>
-            <TextBlock Text="{Binding QueueLength}" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource AccentHi}"/>
-          </StackPanel>
-        </Border>
-        <Border Style="{StaticResource CardStyle}" Margin="6,0">
-          <StackPanel>
-            <TextBlock Text="Total tercetak" Style="{StaticResource Caption}"/>
-            <TextBlock Text="{Binding TotalPrinted}" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource OkText}"/>
-          </StackPanel>
-        </Border>
-        <Border Style="{StaticResource CardStyle}" Margin="12,0,0,0">
-          <StackPanel>
-            <TextBlock Text="Total gagal" Style="{StaticResource Caption}"/>
-            <TextBlock Text="{Binding TotalFailed}" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource ErrText}"/>
-          </StackPanel>
-        </Border>
-      </UniformGrid>
-
-      <!-- Banner: job ditahan di server -->
-      <Border Background="{StaticResource InfoBg}" CornerRadius="12" Padding="16,12" Margin="0,0,0,24"
-              Visibility="{Binding HasHeldJobs, Converter={StaticResource B2V}}">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="ⓘ" Foreground="{StaticResource InfoIcon}" FontSize="16" Margin="0,0,10,0"/>
-          <TextBlock Text="{Binding HeldBanner}" Foreground="{StaticResource InfoText}" TextWrapping="Wrap" MaxWidth="560"/>
-        </StackPanel>
-      </Border>
-
-      <!-- Print Queue -->
-      <Border Style="{StaticResource CardStyle}" Margin="0,0,0,24">
-        <StackPanel>
-          <TextBlock Text="Print Queue" Style="{StaticResource CardTitle}"/>
-          <Grid Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="50"/>
-              <ColumnDefinition Width="110"/><ColumnDefinition Width="160"/><ColumnDefinition Width="70"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="Job" Style="{StaticResource Caption}"/>
-            <TextBlock Grid.Column="1" Text="File" Style="{StaticResource Caption}"/>
-            <TextBlock Grid.Column="2" Text="Copy" Style="{StaticResource Caption}"/>
-            <TextBlock Grid.Column="3" Text="Status" Style="{StaticResource Caption}"/>
-            <TextBlock Grid.Column="4" Text="Printer" Style="{StaticResource Caption}"/>
-            <TextBlock Grid.Column="5" Text="Dibuat" Style="{StaticResource Caption}"/>
-          </Grid>
-          <ListBox ItemsSource="{Binding Queue}" Style="{StaticResource PlainList}" MaxHeight="260">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <Grid Margin="0,0,0,8" ToolTip="{Binding ErrorText}">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="50"/>
-                    <ColumnDefinition Width="110"/><ColumnDefinition Width="160"/><ColumnDefinition Width="70"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{Binding JobId}" Style="{StaticResource Mono}" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                  <TextBlock Grid.Column="2" Text="{Binding Copies}" VerticalAlignment="Center"/>
-                  <Border Grid.Column="3" Style="{StaticResource ChipBorder}" Background="{Binding ChipBg}">
-                    <TextBlock Text="{Binding StatusLabel}" Foreground="{Binding ChipFg}" FontSize="12" FontWeight="SemiBold"/>
-                  </Border>
-                  <TextBlock Grid.Column="4" Text="{Binding PrinterText}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"
-                             VerticalAlignment="Center" Margin="0,0,8,0"/>
-                  <TextBlock Grid.Column="5" Text="{Binding CreatedText}" Style="{StaticResource Mono}" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </StackPanel>
-      </Border>
-
-      <!-- History -->
-      <Border Style="{StaticResource CardStyle}" Margin="0,0,0,24">
-        <StackPanel>
-          <Grid Margin="0,0,0,14">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="Print History" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Content="Clear" Style="{StaticResource BtnSecondary}" Height="34" Command="{Binding ClearHistoryCommand}"/>
-          </Grid>
-          <ListBox ItemsSource="{Binding History}" Style="{StaticResource PlainList}" MaxHeight="260">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <Grid Margin="0,0,0,8" ToolTip="{Binding ProfileSummary}">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/>
-                    <ColumnDefinition Width="100"/><ColumnDefinition Width="140"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{Binding JobId}" Style="{StaticResource Mono}" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0">
-                    <Run Text="{Binding FileName, Mode=OneWay}"/><Run Text="  ×" Foreground="{StaticResource Dim}"/><Run Text="{Binding Copies, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
-                  </TextBlock>
-                  <TextBlock Grid.Column="2" Text="{Binding PrinterName}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"
-                             VerticalAlignment="Center" Margin="0,0,8,0"/>
-                  <Border Grid.Column="3" Style="{StaticResource ChipBorder}" Background="{Binding ChipBg}">
-                    <TextBlock Text="{Binding StatusLabel}" Foreground="{Binding ChipFg}" FontSize="12" FontWeight="SemiBold"/>
-                  </Border>
-                  <TextBlock Grid.Column="4" Text="{Binding CompletedText}" Style="{StaticResource Mono}" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </StackPanel>
-      </Border>
-
-      <!-- Log -->
-      <Border Style="{StaticResource CardStyle}">
-        <StackPanel>
-          <TextBlock Text="Log" Style="{StaticResource CardTitle}"/>
-          <Border Background="{StaticResource Bg}" CornerRadius="10" Padding="12">
-            <ListBox ItemsSource="{Binding Log}" Style="{StaticResource PlainList}" Height="288">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Style="{StaticResource Mono}" TextWrapping="Wrap" Margin="0,0,0,4">
-                    <Run Text="{Binding TimeText, Mode=OneWay}" Foreground="{StaticResource Dim}"/><Run Text="  "/><Run Text="{Binding Message, Mode=OneWay}"/>
-                  </TextBlock>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </Border>
-        </StackPanel>
-      </Border>
-    </StackPanel>
-  </Grid>
+  </ScrollViewer>
 </UserControl>

@@ -21,7 +21,8 @@ public partial class PrinterItemViewModel : ObservableObject
     [ObservableProperty] private bool _isActive;
     [ObservableProperty] private bool _available = true;
     [ObservableProperty] private string _statusText = "Belum dicek";
-    [ObservableProperty] private Brush _statusBrush = UiRes.Get("Muted");
+    [ObservableProperty] private Brush _statusBrush = UiRes.Get("QueuedFg");
+    [ObservableProperty] private Brush _statusBg = UiRes.Get("QueuedBg");
     [ObservableProperty] private string _subText = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SpoolerText))] private int _spoolerJobs;
     [ObservableProperty] private string _currentJobText = "-";
@@ -58,15 +59,17 @@ public partial class PrinterItemViewModel : ObservableObject
         Available = available;
         if (available)
         {
-            StatusText = "✓ Siap";
+            StatusText = "Siap";
             StatusBrush = UiRes.Get("OkText");
-            SubText = string.IsNullOrWhiteSpace(text) || text == "Ready" ? "" : $" · {text}";
+            StatusBg = UiRes.Get("OkBg");
+            SubText = string.IsNullOrWhiteSpace(text) || text == "Ready" ? "" : text;
         }
         else
         {
-            StatusText = "✕ Offline";
+            StatusText = "Offline";
             StatusBrush = UiRes.Get("ErrText");
-            SubText = string.IsNullOrWhiteSpace(text) ? "" : $" · {text}";
+            StatusBg = UiRes.Get("ErrBg");
+            SubText = string.IsNullOrWhiteSpace(text) ? "" : text;
         }
     }
 }

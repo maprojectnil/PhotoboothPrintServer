@@ -39,13 +39,13 @@ public partial class QueueItemViewModel : ObservableObject
         switch (job.Status)
         {
             case PrintJobStatus.Printing:
-                StatusLabel = "● Mencetak"; ChipFg = UiRes.Get("AccentHi"); ChipBg = UiRes.Get("PrintingBg"); break;
+                StatusLabel = "Mencetak"; ChipFg = UiRes.Get("PrintingFg"); ChipBg = UiRes.Get("PrintingBg"); break;
             case PrintJobStatus.Completed:
-                StatusLabel = "✓ Selesai"; ChipFg = UiRes.Get("OkText"); ChipBg = UiRes.Get("OkBg"); break;
+                StatusLabel = "Selesai"; ChipFg = UiRes.Get("OkText"); ChipBg = UiRes.Get("OkBg"); break;
             case PrintJobStatus.Failed:
-                StatusLabel = "✕ Gagal"; ChipFg = UiRes.Get("ErrText"); ChipBg = UiRes.Get("ErrBg"); break;
+                StatusLabel = "Gagal"; ChipFg = UiRes.Get("ErrText"); ChipBg = UiRes.Get("ErrBg"); break;
             default:
-                StatusLabel = "○ Menunggu"; ChipFg = UiRes.Get("QueuedFg"); ChipBg = UiRes.Get("QueuedBg"); break;
+                StatusLabel = "Menunggu"; ChipFg = UiRes.Get("QueuedFg"); ChipBg = UiRes.Get("QueuedBg"); break;
         }
 
         PrinterText = string.IsNullOrWhiteSpace(job.AssignedPrinter) ? "Ditahan di server" : job.AssignedPrinter!;

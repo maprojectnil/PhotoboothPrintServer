@@ -54,8 +54,8 @@ public partial class MainViewModel : ObservableObject
     // ---- Server ----
     [ObservableProperty] private bool _serverRunning;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanToggleServer))] private bool _serverBusy;
-    [ObservableProperty] private string _serverStatusText = "Starting...";
-    [ObservableProperty] private Brush _serverStatusFg = UiRes.Get("Muted");
+    [ObservableProperty] private string _serverStatusText = "Memulai...";
+    [ObservableProperty] private Brush _serverStatusFg = UiRes.Get("QueuedFg");
     [ObservableProperty] private Brush _serverStatusBg = UiRes.Get("QueuedBg");
     [ObservableProperty] private string _ipAddress = "-";
     [ObservableProperty] private string _port = "-";
@@ -72,11 +72,14 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _heldBanner = "";
 
     // ---- Navigasi ----
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProfilePage))] private bool _isDashboardPage = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDashboardPage)), NotifyPropertyChangedFor(nameof(IsProfilePage)), NotifyPropertyChangedFor(nameof(IsHistoryPage))] private int _currentPage;
     [ObservableProperty] private PrinterItemViewModel? _selectedPrinter;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanRefreshPrinters))] private bool _isRefreshingPrinters;
 
-    public bool IsProfilePage => !IsDashboardPage;
+    // Halaman: 0 = Dasbor, 1 = Printer (profil), 2 = Riwayat & Log
+    public bool IsDashboardPage => CurrentPage == 0;
+    public bool IsProfilePage => CurrentPage == 1;
+    public bool IsHistoryPage => CurrentPage == 2;
     public bool CanToggleServer => !ServerBusy;
     public bool CanRefreshPrinters => !IsRefreshingPrinters;
     public bool HasNoPrinters => Printers.Count == 0;
@@ -110,7 +113,7 @@ public partial class MainViewModel : ObservableObject
         IpAddress = NetworkUtils.GetLocalIPv4Address();
         Port = _settings.ApiPort.ToString();
         ApiUrl = $"http://{IpAddress}:{_settings.ApiPort}";
-        SetServerStatus("Starting...", "Muted", "QueuedBg");
+        SetServerStatus("Memulai...", "QueuedFg", "QueuedBg");
 
         _printQueue.LogMessage += AppendLog;
         _printManager.LogMessage += AppendLog;
@@ -183,7 +186,7 @@ public partial class MainViewModel : ObservableObject
         {
             ServerRunning = true;
             ServerFailed = false;
-            SetServerStatus("✓ Running", "OkText", "OkBg");
+            SetServerStatus("Berjalan", "OkText", "OkBg");
             AppendLog($"HTTP API berjalan di {ApiUrl}");
 
             _mdnsService.Start(_settings.ApiPort, $"PhotoboothPrintServer-{Environment.MachineName}");
@@ -193,7 +196,7 @@ public partial class MainViewModel : ObservableObject
         {
             ServerRunning = false;
             ServerFailed = true;
-            SetServerStatus("✕ Failed to start", "ErrText", "ErrBg");
+            SetServerStatus("Gagal dijalankan", "ErrText", "ErrBg");
             AppendLog($"Gagal menjalankan HTTP API: {_webServer.LastError}");
         }
 
@@ -214,7 +217,7 @@ public partial class MainViewModel : ObservableObject
 
         ServerRunning = false;
         ServerFailed = false;
-        SetServerStatus("○ Stopped", "QueuedFg", "QueuedBg");
+        SetServerStatus("Berhenti", "QueuedFg", "QueuedBg");
         AppendLog("HTTP API dihentikan.");
 
         ServerBusy = false;
@@ -231,7 +234,7 @@ public partial class MainViewModel : ObservableObject
         else
         {
             MdnsText = "Gagal - gunakan input IP manual";
-            MdnsBrush = UiRes.Get("AccentHi");
+            MdnsBrush = UiRes.Get("WarnText");
         }
     }
 
@@ -398,7 +401,10 @@ public partial class MainViewModel : ObservableObject
     // ===================== Navigasi =====================
 
     [RelayCommand]
-    private void ShowDashboard() => IsDashboardPage = true;
+    private void ShowDashboard() => CurrentPage = 0;
+
+    [RelayCommand]
+    private void ShowHistory() => CurrentPage = 2;
 
     [RelayCommand]
     private void ShowProfile(PrinterItemViewModel? printer)
@@ -406,7 +412,7 @@ public partial class MainViewModel : ObservableObject
         if (printer != null) SelectedPrinter = printer;
         SelectedPrinter ??= Printers.FirstOrDefault();
 
-        IsDashboardPage = false;
+        CurrentPage = 1;
         LoadSelectedProfile();
     }
 

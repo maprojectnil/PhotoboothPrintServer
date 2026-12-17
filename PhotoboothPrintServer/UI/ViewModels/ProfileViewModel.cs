@@ -319,17 +319,17 @@ public partial class ProfileViewModel : ObservableObject
             var cap = _printers.CheckBorderlessCapability(PrinterName, SelectedPaperSize);
             if (cap.LikelyTrueBorderless)
             {
-                BorderlessNote = "✓ Didukung untuk Paper Size ini";
+                BorderlessNote = "Didukung untuk Paper Size ini";
                 BorderlessWarn = false;
             }
             else if (!cap.PaperSizeFound)
             {
-                BorderlessNote = "⚠ Paper Size tidak ditemukan di driver; borderless mungkin tidak berlaku";
+                BorderlessNote = "Paper Size tidak ditemukan di driver; borderless mungkin tidak berlaku.";
                 BorderlessWarn = true;
             }
             else
             {
-                BorderlessNote = $"⚠ Margin hardware {cap.HardMarginXMm:0.#} x {cap.HardMarginYMm:0.#} mm; hasil mungkin masih ada tepi";
+                BorderlessNote = $"Margin hardware {cap.HardMarginXMm:0.#} x {cap.HardMarginYMm:0.#} mm; hasil mungkin masih ada tepi";
                 BorderlessWarn = true;
             }
         }
