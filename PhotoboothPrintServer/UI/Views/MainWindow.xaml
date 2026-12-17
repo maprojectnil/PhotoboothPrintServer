@@ -26,11 +26,13 @@
         </StackPanel>
 
         <StackPanel Grid.Row="1">
-          <Button Content="Dasbor" Style="{StaticResource NavItem}" Tag="{Binding IsDashboardPage}"
+          <Button Content="Dashboard" Style="{StaticResource NavItem}" Tag="{Binding IsDashboardPage}"
                   Command="{Binding ShowDashboardCommand}"/>
-          <Button Content="Printer &amp; profil" Style="{StaticResource NavItem}" Tag="{Binding IsProfilePage}"
+          <Button Content="Printers" Style="{StaticResource NavItem}" Tag="{Binding IsProfilePage}"
                   Command="{Binding ShowProfileCommand}"/>
-          <Button Content="Riwayat &amp; log" Style="{StaticResource NavItem}" Tag="{Binding IsHistoryPage}"
+          <Button Content="Calibration" Style="{StaticResource NavItem}" Tag="{Binding IsCalibrationPage}"
+                  Command="{Binding ShowCalibrationCommand}"/>
+          <Button Content="History &amp; Logs" Style="{StaticResource NavItem}" Tag="{Binding IsHistoryPage}"
                   Command="{Binding ShowHistoryCommand}"/>
         </StackPanel>
 
@@ -43,10 +45,11 @@
       </Grid>
     </Border>
 
-    <!-- Halaman -->
+    <!-- Pages -->
     <Grid Grid.Column="1">
       <views:DashboardView Visibility="{Binding IsDashboardPage, Converter={StaticResource B2V}}"/>
       <views:ProfileView Visibility="{Binding IsProfilePage, Converter={StaticResource B2V}}"/>
+      <views:CalibrationView Visibility="{Binding IsCalibrationPage, Converter={StaticResource B2V}}"/>
       <views:HistoryView Visibility="{Binding IsHistoryPage, Converter={StaticResource B2V}}"/>
     </Grid>
   </Grid>

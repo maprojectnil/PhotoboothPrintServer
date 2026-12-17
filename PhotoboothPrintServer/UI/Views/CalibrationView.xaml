@@ -1,0 +1,122 @@
+<UserControl x:Class="PhotoboothPrintServer.UI.Views.CalibrationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <Style x:Key="StepBtn" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
+      <Setter Property="MinWidth" Value="52"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+    </Style>
+    <Style x:Key="ValueText" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="MinWidth" Value="96"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="4,0,10,0"/>
+    </Style>
+  </UserControl.Resources>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="24,20,24,24" MaxWidth="1200">
+      <TextBlock Text="Calibration" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
+
+      <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
+        <WrapPanel VerticalAlignment="Center">
+          <TextBlock Text="Printer" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <ComboBox Width="320" ItemsSource="{Binding Printers}"
+                    SelectedItem="{Binding SelectedPrinter, Mode=TwoWay}" DisplayMemberPath="DisplayName"/>
+        </WrapPanel>
+      </Border>
+
+      <TextBlock Text="Select a printer above to calibrate it." Margin="0,8">
+        <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="Visibility" Value="Visible"/>
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Calibration.HasPrinter}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed"/>
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
+
+      <Border Style="{StaticResource Panel}" DataContext="{Binding Calibration}"
+              Visibility="{Binding HasPrinter, Converter={StaticResource B2V}}">
+        <WrapPanel>
+          <!-- Controls -->
+          <StackPanel Width="440" Margin="0,0,24,0">
+            <TextBlock Text="{Binding PrinterName}" Style="{StaticResource SectionTitle}" FontSize="15" TextWrapping="Wrap"/>
+            <TextBlock Text="Saved automatically for this printer only." Style="{StaticResource Caption}" Margin="0,0,0,14"/>
+
+            <TextBlock Text="Zoom" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+              <Button Content="−1" Style="{StaticResource StepBtn}" Command="{Binding AdjustZoomCommand}" CommandParameter="-1"/>
+              <Button Content="−0.1" Style="{StaticResource StepBtn}" Command="{Binding AdjustZoomCommand}" CommandParameter="-0.1"/>
+              <TextBlock Text="{Binding ZoomText}" Style="{StaticResource ValueText}"/>
+              <Button Content="+0.1" Style="{StaticResource StepBtn}" Command="{Binding AdjustZoomCommand}" CommandParameter="0.1"/>
+              <Button Content="+1" Style="{StaticResource StepBtn}" Command="{Binding AdjustZoomCommand}" CommandParameter="1"/>
+              <Button Content="Reset" Style="{StaticResource StepBtn}" Command="{Binding ResetZoomCommand}"/>
+            </StackPanel>
+
+            <TextBlock Text="Horizontal shift (left / right, mm)" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+              <Button Content="◀ 1" Style="{StaticResource StepBtn}" Command="{Binding AdjustXCommand}" CommandParameter="-1"/>
+              <Button Content="◀ 0.1" Style="{StaticResource StepBtn}" Command="{Binding AdjustXCommand}" CommandParameter="-0.1"/>
+              <TextBlock Text="{Binding OffsetXText}" Style="{StaticResource ValueText}"/>
+              <Button Content="0.1 ▶" Style="{StaticResource StepBtn}" Command="{Binding AdjustXCommand}" CommandParameter="0.1"/>
+              <Button Content="1 ▶" Style="{StaticResource StepBtn}" Command="{Binding AdjustXCommand}" CommandParameter="1"/>
+              <Button Content="Reset" Style="{StaticResource StepBtn}" Command="{Binding ResetXCommand}"/>
+            </StackPanel>
+
+            <TextBlock Text="Vertical shift (up / down, mm)" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+              <Button Content="▲ 1" Style="{StaticResource StepBtn}" Command="{Binding AdjustYCommand}" CommandParameter="-1"/>
+              <Button Content="▲ 0.1" Style="{StaticResource StepBtn}" Command="{Binding AdjustYCommand}" CommandParameter="-0.1"/>
+              <TextBlock Text="{Binding OffsetYText}" Style="{StaticResource ValueText}"/>
+              <Button Content="0.1 ▼" Style="{StaticResource StepBtn}" Command="{Binding AdjustYCommand}" CommandParameter="0.1"/>
+              <Button Content="1 ▼" Style="{StaticResource StepBtn}" Command="{Binding AdjustYCommand}" CommandParameter="1"/>
+              <Button Content="Reset" Style="{StaticResource StepBtn}" Command="{Binding ResetYCommand}"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+              <Button Content="Print calibration sheet" Style="{StaticResource BtnPrimary}" Margin="0,0,8,0"
+                      Command="{Binding PrintSheetCommand}"/>
+              <Button Content="Reset all" Style="{StaticResource BtnSecondary}" Command="{Binding ResetAllCommand}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding Message}" Foreground="{StaticResource WarnText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap">
+              <Run FontWeight="SemiBold" Text="How to calibrate"/><LineBreak/>
+              <Run Text="1. Print the calibration sheet (make sure no real job is printing on this printer)."/><LineBreak/>
+              <Run Text="2. Compare the margins on all four sides. Use the ruler marks to measure."/><LineBreak/>
+              <Run Text="3. Shift the image toward the side that is cut off or too tight; use Zoom if the image is too large or small."/><LineBreak/>
+              <Run Text="4. Print the sheet again until the margins are even. Positive = right / down."/>
+            </TextBlock>
+          </StackPanel>
+
+          <!-- Preview -->
+          <StackPanel>
+            <TextBlock Text="Preview" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+            <Border Background="{StaticResource SurfaceAlt}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                    CornerRadius="4" Padding="14">
+              <Grid Width="200" Height="260">
+                <Border Width="{Binding PaperWidthPx}" Height="{Binding PaperHeightPx}" Background="White"
+                        BorderBrush="{StaticResource LineStrong}" BorderThickness="1" ClipToBounds="True"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Canvas ClipToBounds="True">
+                    <Rectangle Canvas.Left="{Binding ImageLeftPx}" Canvas.Top="{Binding ImageTopPx}"
+                               Width="{Binding ImageWidthPx}" Height="{Binding ImageHeightPx}"
+                               Fill="{StaticResource AccentSoft}" Stroke="{StaticResource Accent}" StrokeThickness="1.5"/>
+                  </Canvas>
+                </Border>
+              </Grid>
+            </Border>
+            <TextBlock Text="Blue = image position on paper" Style="{StaticResource Caption}" Margin="0,6,0,0"/>
+          </StackPanel>
+        </WrapPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

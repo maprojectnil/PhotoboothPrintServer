@@ -100,4 +100,15 @@ public class PrinterProfile
 
     /// <summary>Offset Y (mm) dari top-left halaman, hanya dipakai jika Position = Custom.</summary>
     public double CustomOffsetYMm { get; set; }
+
+    // ===================== Kalibrasi printer (per printer fisik) =====================
+
+    /// <summary>Zoom hasil cetak dalam persen (100 = normal). Dibesarkan/dikecilkan dari titik tengah gambar.</summary>
+    public double CalibrationZoomPercent { get; set; } = 100;
+
+    /// <summary>Geser horizontal dalam mm setelah zoom. Positif = ke kanan.</summary>
+    public double CalibrationOffsetXMm { get; set; }
+
+    /// <summary>Geser vertikal dalam mm setelah zoom. Positif = ke bawah.</summary>
+    public double CalibrationOffsetYMm { get; set; }
 }

@@ -527,6 +527,28 @@ public class ImagePrintService
             }
         }
 
+        // Kalibrasi printer: zoom dari titik tengah gambar, lalu geser (mm). Diterapkan terakhir
+        // supaya berlaku untuk semua mode (Borderless, Fit to Page, Actual Size, dst).
+        double calZoom = profile != null && profile.CalibrationZoomPercent > 0 ? profile.CalibrationZoomPercent / 100.0 : 1.0;
+        double calX = profile?.CalibrationOffsetXMm ?? 0;
+        double calY = profile?.CalibrationOffsetYMm ?? 0;
+
+        if (Math.Abs(calZoom - 1.0) > 0.0001 || Math.Abs(calX) > 0.0001 || Math.Abs(calY) > 0.0001)
+        {
+            var r = result.DrawRect;
+            double cx = r.X + r.Width / 2.0;
+            double cy = r.Y + r.Height / 2.0;
+            double zw = r.Width * calZoom;
+            double zh = r.Height * calZoom;
+
+            result = result with
+            {
+                DrawRect = new PrintSizeCalculator.RectMm(cx - zw / 2.0 + calX, cy - zh / 2.0 + calY, zw, zh)
+            };
+
+            log?.Invoke($"Kalibrasi: zoom {calZoom * 100:0.0}%, geser X {calX:0.0} mm, Y {calY:0.0} mm.");
+        }
+
         log?.Invoke(
             "Print - " +
             $"Paper: {e.PageSettings.PaperSize?.PaperName ?? "-"} | " +

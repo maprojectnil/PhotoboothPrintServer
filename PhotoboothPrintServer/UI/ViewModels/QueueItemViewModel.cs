@@ -16,7 +16,7 @@ public partial class QueueItemViewModel : ObservableObject
     [ObservableProperty] private string _statusLabel = "";
     [ObservableProperty] private Brush _chipFg = Brushes.White;
     [ObservableProperty] private Brush _chipBg = Brushes.Gray;
-    [ObservableProperty] private string _printerText = "Ditahan di server";
+    [ObservableProperty] private string _printerText = "Held on server";
     [ObservableProperty] private string _errorText = "";
 
     public QueueItemViewModel(PrintJob job)
@@ -39,16 +39,16 @@ public partial class QueueItemViewModel : ObservableObject
         switch (job.Status)
         {
             case PrintJobStatus.Printing:
-                StatusLabel = "Mencetak"; ChipFg = UiRes.Get("PrintingFg"); ChipBg = UiRes.Get("PrintingBg"); break;
+                StatusLabel = "Printing"; ChipFg = UiRes.Get("PrintingFg"); ChipBg = UiRes.Get("PrintingBg"); break;
             case PrintJobStatus.Completed:
-                StatusLabel = "Selesai"; ChipFg = UiRes.Get("OkText"); ChipBg = UiRes.Get("OkBg"); break;
+                StatusLabel = "Done"; ChipFg = UiRes.Get("OkText"); ChipBg = UiRes.Get("OkBg"); break;
             case PrintJobStatus.Failed:
-                StatusLabel = "Gagal"; ChipFg = UiRes.Get("ErrText"); ChipBg = UiRes.Get("ErrBg"); break;
+                StatusLabel = "Failed"; ChipFg = UiRes.Get("ErrText"); ChipBg = UiRes.Get("ErrBg"); break;
             default:
-                StatusLabel = "Menunggu"; ChipFg = UiRes.Get("QueuedFg"); ChipBg = UiRes.Get("QueuedBg"); break;
+                StatusLabel = "Waiting"; ChipFg = UiRes.Get("QueuedFg"); ChipBg = UiRes.Get("QueuedBg"); break;
         }
 
-        PrinterText = string.IsNullOrWhiteSpace(job.AssignedPrinter) ? "Ditahan di server" : job.AssignedPrinter!;
+        PrinterText = string.IsNullOrWhiteSpace(job.AssignedPrinter) ? "Held on server" : job.AssignedPrinter!;
         ErrorText = job.ErrorMessage ?? "";
     }
 }

@@ -210,7 +210,7 @@ public partial class ProfileViewModel : ObservableObject
             }
             SelectedPaperTypeIndex = mtIdx;
 
-            InfoText = $"{_caps.PaperSizes.Count} paper size terdeteksi  |  " +
+            InfoText = $"{_caps.PaperSizes.Count} paper sizes detected  |  " +
                        (_caps.SupportsColor ? "Color printer" : "Monochrome printer");
 
             UpdateBorderlessNote();
@@ -319,17 +319,17 @@ public partial class ProfileViewModel : ObservableObject
             var cap = _printers.CheckBorderlessCapability(PrinterName, SelectedPaperSize);
             if (cap.LikelyTrueBorderless)
             {
-                BorderlessNote = "Didukung untuk Paper Size ini";
+                BorderlessNote = "Supported for this paper size";
                 BorderlessWarn = false;
             }
             else if (!cap.PaperSizeFound)
             {
-                BorderlessNote = "Paper Size tidak ditemukan di driver; borderless mungkin tidak berlaku.";
+                BorderlessNote = "Paper size not found in the driver; borderless may not apply.";
                 BorderlessWarn = true;
             }
             else
             {
-                BorderlessNote = $"Margin hardware {cap.HardMarginXMm:0.#} x {cap.HardMarginYMm:0.#} mm; hasil mungkin masih ada tepi";
+                BorderlessNote = $"Hardware margin {cap.HardMarginXMm:0.#} x {cap.HardMarginYMm:0.#} mm; prints may still have a border.";
                 BorderlessWarn = true;
             }
         }
@@ -381,7 +381,7 @@ public partial class ProfileViewModel : ObservableObject
             CopyTargets.Add(target);
         }
 
-        CopyResult = CopyTargets.Count == 0 ? "Tidak ada printer lain." : "";
+        CopyResult = CopyTargets.Count == 0 ? "There are no other printers." : "";
         IsCopyOpen = true;
     }
 
@@ -394,12 +394,12 @@ public partial class ProfileViewModel : ObservableObject
         var targets = CopyTargets.Where(t => t.IsEnabled && t.IsSelected).Select(t => t.Name).ToList();
         if (targets.Count == 0)
         {
-            CopyResult = "Pilih minimal satu printer tujuan.";
+            CopyResult = "Select at least one target printer.";
             return;
         }
 
         CopyProfile(PrinterName, targets);
-        CopyResult = $"Profil disalin ke {targets.Count} printer.";
+        CopyResult = $"Profile copied to {targets.Count} printer(s).";
         IsCopyOpen = false;
     }
 
@@ -429,6 +429,11 @@ public partial class ProfileViewModel : ObservableObject
             var media = caps.MediaTypes.FirstOrDefault(m => m.Name == copy.MediaTypeName);
             copy.MediaTypeId = media?.Id ?? -1;
             copy.MediaTypeName = media?.Name ?? string.Empty;
+
+            // Kalibrasi khusus printer fisik masing-masing: tidak ikut disalin.
+            copy.CalibrationZoomPercent = before.CalibrationZoomPercent;
+            copy.CalibrationOffsetXMm = before.CalibrationOffsetXMm;
+            copy.CalibrationOffsetYMm = before.CalibrationOffsetYMm;
 
             var changed = typeof(PrinterProfile).GetProperties()
                 .Where(p => p.Name != nameof(PrinterProfile.PrinterName))

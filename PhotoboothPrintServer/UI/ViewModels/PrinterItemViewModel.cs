@@ -20,7 +20,7 @@ public partial class PrinterItemViewModel : ObservableObject
 
     [ObservableProperty] private bool _isActive;
     [ObservableProperty] private bool _available = true;
-    [ObservableProperty] private string _statusText = "Belum dicek";
+    [ObservableProperty] private string _statusText = "Not checked";
     [ObservableProperty] private Brush _statusBrush = UiRes.Get("QueuedFg");
     [ObservableProperty] private Brush _statusBg = UiRes.Get("QueuedBg");
     [ObservableProperty] private string _subText = "";
@@ -59,7 +59,7 @@ public partial class PrinterItemViewModel : ObservableObject
         Available = available;
         if (available)
         {
-            StatusText = "Siap";
+            StatusText = "Ready";
             StatusBrush = UiRes.Get("OkText");
             StatusBg = UiRes.Get("OkBg");
             SubText = string.IsNullOrWhiteSpace(text) || text == "Ready" ? "" : text;

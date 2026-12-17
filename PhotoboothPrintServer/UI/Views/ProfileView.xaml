@@ -20,7 +20,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="24,20,24,24" MaxWidth="1200">
 
-      <TextBlock Text="Printer &amp; profil" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
+      <TextBlock Text="Printers" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
 
       <!-- ===== Pilih printer ===== -->
       <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
@@ -28,13 +28,13 @@
           <TextBlock Text="Printer" VerticalAlignment="Center" Margin="0,0,10,0"/>
           <ComboBox Width="320" Margin="0,0,16,0" ItemsSource="{Binding Printers}"
                     SelectedItem="{Binding SelectedPrinter, Mode=TwoWay}" DisplayMemberPath="DisplayName"/>
-          <CheckBox Content="Pakai untuk mencetak" IsChecked="{Binding SelectedPrinter.IsActive, Mode=TwoWay}"
+          <CheckBox Content="Use for printing" IsChecked="{Binding SelectedPrinter.IsActive, Mode=TwoWay}"
                     VerticalAlignment="Center" Margin="0,0,16,0"/>
-          <Button Content="Cetak halaman uji" Style="{StaticResource BtnSecondary}" Command="{Binding TestPrintCommand}"/>
+          <Button Content="Print test page" Style="{StaticResource BtnSecondary}" Command="{Binding TestPrintCommand}"/>
         </WrapPanel>
       </Border>
 
-      <TextBlock Text="Pilih printer di atas untuk mengatur profilnya." Margin="0,8">
+      <TextBlock Text="Select a printer above to edit its profile." Margin="0,8">
         <TextBlock.Style>
           <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
             <Setter Property="Visibility" Value="Visible"/>
@@ -61,7 +61,7 @@
               <TextBlock Text="{Binding PrinterName}" Style="{StaticResource SectionTitle}" FontSize="15" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding InfoText}" Style="{StaticResource Caption}"/>
             </StackPanel>
-            <Button Grid.Column="1" Content="Salin profil ke printer lain" Style="{StaticResource BtnSecondary}"
+            <Button Grid.Column="1" Content="Copy profile to other printers" Style="{StaticResource BtnSecondary}"
                     VerticalAlignment="Top" Margin="12,0,0,0" Command="{Binding OpenCopyCommand}"/>
           </Grid>
 
@@ -70,8 +70,8 @@
                   CornerRadius="4" Padding="14" Margin="0,10,0,0"
                   Visibility="{Binding IsCopyOpen, Converter={StaticResource B2V}}">
             <StackPanel>
-              <TextBlock Text="Salin profil ini ke printer:" FontWeight="SemiBold"/>
-              <TextBlock Text="Profil printer tujuan akan ditimpa. Paper Size dan Paper Type disesuaikan dengan yang tersedia di printer tujuan."
+              <TextBlock Text="Copy this profile to:" FontWeight="SemiBold"/>
+              <TextBlock Text="The target printers' profiles will be overwritten. Paper Size and Paper Type are matched to what each target supports. Calibration is not copied."
                          Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,10"/>
               <ItemsControl ItemsSource="{Binding CopyTargets}">
                 <ItemsControl.ItemsPanel>
@@ -86,8 +86,8 @@
               </ItemsControl>
               <TextBlock Text="{Binding CopyResult}" Foreground="{StaticResource WarnText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
               <StackPanel Orientation="Horizontal">
-                <Button Content="Salin" Style="{StaticResource BtnPrimary}" Command="{Binding ConfirmCopyCommand}" Margin="0,0,8,0"/>
-                <Button Content="Batal" Style="{StaticResource BtnSecondary}" Command="{Binding CancelCopyCommand}"/>
+                <Button Content="Copy" Style="{StaticResource BtnPrimary}" Command="{Binding ConfirmCopyCommand}" Margin="0,0,8,0"/>
+                <Button Content="Cancel" Style="{StaticResource BtnSecondary}" Command="{Binding CancelCopyCommand}"/>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -95,7 +95,7 @@
           <Border Style="{StaticResource Divider}" Margin="0,14,0,12"/>
 
           <!-- Kertas -->
-          <TextBlock Text="Kertas" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+          <TextBlock Text="Paper" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
           <WrapPanel>
             <StackPanel Style="{StaticResource FieldBox}">
               <TextBlock Text="Paper Size" Style="{StaticResource FieldLabel}"/>
@@ -114,7 +114,7 @@
           <Border Style="{StaticResource Divider}"/>
 
           <!-- Kualitas -->
-          <TextBlock Text="Kualitas" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+          <TextBlock Text="Quality" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
           <WrapPanel>
             <StackPanel Style="{StaticResource FieldBox}">
               <TextBlock Text="Print Quality" Style="{StaticResource FieldLabel}"/>
@@ -129,7 +129,7 @@
           <Border Style="{StaticResource Divider}"/>
 
           <!-- Ukuran cetak -->
-          <TextBlock Text="Ukuran cetak" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+          <TextBlock Text="Print size" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
           <WrapPanel>
             <StackPanel Style="{StaticResource FieldBox}">
               <TextBlock Text="Print Size" Style="{StaticResource FieldLabel}"/>
@@ -162,7 +162,7 @@
             </StackPanel>
           </WrapPanel>
 
-          <!-- Pratinjau ukuran cetak -->
+          <!-- Size preview cetak -->
           <Border Background="{StaticResource SurfaceAlt}" BorderBrush="{StaticResource Line}" BorderThickness="1"
                   CornerRadius="4" Padding="14" HorizontalAlignment="Left" Margin="0,6,0,0">
             <StackPanel Orientation="Horizontal">
@@ -172,9 +172,9 @@
                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Grid>
               <StackPanel VerticalAlignment="Center" Margin="16,0,0,0" MaxWidth="220">
-                <TextBlock Text="Pratinjau ukuran" Style="{StaticResource Caption}"/>
+                <TextBlock Text="Size preview" Style="{StaticResource Caption}"/>
                 <TextBlock Text="{Binding PreviewLabel}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                <TextBlock Text="Perubahan disimpan otomatis." Style="{StaticResource Caption}" Margin="0,6,0,0"/>
+                <TextBlock Text="Changes are saved automatically." Style="{StaticResource Caption}" Margin="0,6,0,0"/>
               </StackPanel>
             </StackPanel>
           </Border>

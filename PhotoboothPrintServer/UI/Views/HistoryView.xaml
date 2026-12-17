@@ -10,7 +10,7 @@
       <RowDefinition Height="*" MinHeight="120"/>
     </Grid.RowDefinitions>
 
-    <TextBlock Text="Riwayat &amp; log" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
+    <TextBlock Text="History &amp; Logs" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
 
     <!-- Riwayat -->
     <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="0">
@@ -26,8 +26,8 @@
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <TextBlock Text="Riwayat cetak" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Content="Hapus riwayat" Style="{StaticResource BtnSecondary}" Command="{Binding ClearHistoryCommand}"/>
+          <TextBlock Text="Print history" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="Clear history" Style="{StaticResource BtnSecondary}" Command="{Binding ClearHistoryCommand}"/>
         </Grid>
 
         <Grid Grid.Row="1" Background="{StaticResource SurfaceAlt}">
@@ -39,7 +39,7 @@
           <TextBlock Grid.Column="1" Text="File" Style="{StaticResource Caption}" Margin="0,7"/>
           <TextBlock Grid.Column="2" Text="Printer" Style="{StaticResource Caption}" Margin="0,7"/>
           <TextBlock Grid.Column="3" Text="Status" Style="{StaticResource Caption}" Margin="0,7"/>
-          <TextBlock Grid.Column="4" Text="Selesai" Style="{StaticResource Caption}" Margin="0,7,14,7"/>
+          <TextBlock Grid.Column="4" Text="Finished" Style="{StaticResource Caption}" Margin="0,7,14,7"/>
         </Grid>
 
         <ListBox Grid.Row="2" ItemsSource="{Binding History}" Style="{StaticResource PlainList}">
@@ -75,7 +75,7 @@
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock Text="Log aktivitas" Style="{StaticResource SectionTitle}" Margin="14,10,14,10"/>
+        <TextBlock Text="Activity log" Style="{StaticResource SectionTitle}" Margin="14,10,14,10"/>
         <ListBox Grid.Row="1" ItemsSource="{Binding Log}" Style="{StaticResource PlainList}" Margin="14,0,14,8">
           <ListBox.ItemTemplate>
             <DataTemplate>

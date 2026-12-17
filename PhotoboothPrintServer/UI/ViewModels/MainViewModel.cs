@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Data;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -43,7 +45,11 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<HistoryItemViewModel> History { get; } = new();
     public ObservableCollection<LogLine> Log { get; } = new();
 
+    /// <summary>Hanya printer yang dicentang (aktif). Daftar lengkap ada di panel Manage printers.</summary>
+    public ICollectionView ActivePrinters { get; }
+
     public ProfileViewModel Profile { get; }
+    public CalibrationViewModel Calibration { get; }
 
     /// <summary>True kalau user memilih Exit dari tray (tombol X hanya menyembunyikan ke tray).</summary>
     public bool IsExiting { get; set; }
@@ -54,7 +60,7 @@ public partial class MainViewModel : ObservableObject
     // ---- Server ----
     [ObservableProperty] private bool _serverRunning;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanToggleServer))] private bool _serverBusy;
-    [ObservableProperty] private string _serverStatusText = "Memulai...";
+    [ObservableProperty] private string _serverStatusText = "Starting…";
     [ObservableProperty] private Brush _serverStatusFg = UiRes.Get("QueuedFg");
     [ObservableProperty] private Brush _serverStatusBg = UiRes.Get("QueuedBg");
     [ObservableProperty] private string _ipAddress = "-";
@@ -72,18 +78,21 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _heldBanner = "";
 
     // ---- Navigasi ----
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDashboardPage)), NotifyPropertyChangedFor(nameof(IsProfilePage)), NotifyPropertyChangedFor(nameof(IsHistoryPage))] private int _currentPage;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDashboardPage)), NotifyPropertyChangedFor(nameof(IsProfilePage)), NotifyPropertyChangedFor(nameof(IsCalibrationPage)), NotifyPropertyChangedFor(nameof(IsHistoryPage))] private int _currentPage;
     [ObservableProperty] private PrinterItemViewModel? _selectedPrinter;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanRefreshPrinters))] private bool _isRefreshingPrinters;
 
-    // Halaman: 0 = Dasbor, 1 = Printer (profil), 2 = Riwayat & Log
+    // Halaman: 0 = Dashboard, 1 = Printers (profil), 2 = Calibration, 3 = History & Logs
     public bool IsDashboardPage => CurrentPage == 0;
     public bool IsProfilePage => CurrentPage == 1;
-    public bool IsHistoryPage => CurrentPage == 2;
+    public bool IsCalibrationPage => CurrentPage == 2;
+    public bool IsHistoryPage => CurrentPage == 3;
     public bool CanToggleServer => !ServerBusy;
     public bool CanRefreshPrinters => !IsRefreshingPrinters;
     public bool HasNoPrinters => Printers.Count == 0;
     public int ActivePrinterCount => Printers.Count(p => p.IsActive);
+    public bool HasNoActivePrinters => ActivePrinterCount == 0;
+    [ObservableProperty] private bool _isManageOpen;
 
     public MainViewModel()
     {
@@ -93,12 +102,13 @@ public partial class MainViewModel : ObservableObject
         _printerWatcher = new PrinterWatcherService(_printerService, _settingsService);
 
         Profile = new ProfileViewModel(_printerService, _profileStore, AppendLog, () => Printers);
+        Calibration = new CalibrationViewModel(_profileStore, AppendLog);
 
-        Printers.CollectionChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(HasNoPrinters));
-            OnPropertyChanged(nameof(ActivePrinterCount));
-        };
+        // View terpisah (bukan default view) supaya filter ini tidak memengaruhi ComboBox printer di halaman lain.
+        ActivePrinters = new CollectionViewSource { Source = Printers }.View;
+        ActivePrinters.Filter = o => o is PrinterItemViewModel p && p.IsActive;
+
+        Printers.CollectionChanged += (_, _) => NotifyPrinterCounts();
     }
 
     // ===================== Startup / shutdown =====================
@@ -113,7 +123,7 @@ public partial class MainViewModel : ObservableObject
         IpAddress = NetworkUtils.GetLocalIPv4Address();
         Port = _settings.ApiPort.ToString();
         ApiUrl = $"http://{IpAddress}:{_settings.ApiPort}";
-        SetServerStatus("Memulai...", "QueuedFg", "QueuedBg");
+        SetServerStatus("Starting…", "QueuedFg", "QueuedBg");
 
         _printQueue.LogMessage += AppendLog;
         _printManager.LogMessage += AppendLog;
@@ -186,7 +196,7 @@ public partial class MainViewModel : ObservableObject
         {
             ServerRunning = true;
             ServerFailed = false;
-            SetServerStatus("Berjalan", "OkText", "OkBg");
+            SetServerStatus("Running", "OkText", "OkBg");
             AppendLog($"HTTP API berjalan di {ApiUrl}");
 
             _mdnsService.Start(_settings.ApiPort, $"PhotoboothPrintServer-{Environment.MachineName}");
@@ -196,7 +206,7 @@ public partial class MainViewModel : ObservableObject
         {
             ServerRunning = false;
             ServerFailed = true;
-            SetServerStatus("Gagal dijalankan", "ErrText", "ErrBg");
+            SetServerStatus("Failed to start", "ErrText", "ErrBg");
             AppendLog($"Gagal menjalankan HTTP API: {_webServer.LastError}");
         }
 
@@ -217,7 +227,7 @@ public partial class MainViewModel : ObservableObject
 
         ServerRunning = false;
         ServerFailed = false;
-        SetServerStatus("Berhenti", "QueuedFg", "QueuedBg");
+        SetServerStatus("Stopped", "QueuedFg", "QueuedBg");
         AppendLog("HTTP API dihentikan.");
 
         ServerBusy = false;
@@ -233,7 +243,7 @@ public partial class MainViewModel : ObservableObject
         }
         else
         {
-            MdnsText = "Gagal - gunakan input IP manual";
+            MdnsText = "Unavailable – enter the IP address manually";
             MdnsBrush = UiRes.Get("WarnText");
         }
     }
@@ -334,7 +344,7 @@ public partial class MainViewModel : ObservableObject
                 Printers.Add(item);
             }
 
-            item.SetStatus(false, "Tidak terdeteksi");
+            item.SetStatus(false, "Not detected");
             item.SetActive(true);
         }
 
@@ -342,7 +352,7 @@ public partial class MainViewModel : ObservableObject
         foreach (var gone in Printers.Where(p => !seen.Contains(p.Name) && !active.Contains(p.Name)).ToList())
             Printers.Remove(gone);
 
-        OnPropertyChanged(nameof(ActivePrinterCount));
+        NotifyPrinterCounts();
 
         if (autoSelected) PersistActivePrinters();
 
@@ -352,13 +362,24 @@ public partial class MainViewModel : ObservableObject
         RefreshStats();
     }
 
+    private void NotifyPrinterCounts()
+    {
+        OnPropertyChanged(nameof(HasNoPrinters));
+        OnPropertyChanged(nameof(ActivePrinterCount));
+        OnPropertyChanged(nameof(HasNoActivePrinters));
+        ActivePrinters.Refresh();
+    }
+
+    [RelayCommand]
+    private void ToggleManage() => IsManageOpen = !IsManageOpen;
+
     private void OnPrinterActiveChanged(PrinterItemViewModel item)
     {
         PersistActivePrinters();
         AppendLog(item.IsActive
             ? $"Printer '{item.Name}' dipakai untuk mencetak."
             : $"Printer '{item.Name}' tidak dipakai lagi.");
-        OnPropertyChanged(nameof(ActivePrinterCount));
+        NotifyPrinterCounts();
         RefreshStats();
     }
 
@@ -404,7 +425,16 @@ public partial class MainViewModel : ObservableObject
     private void ShowDashboard() => CurrentPage = 0;
 
     [RelayCommand]
-    private void ShowHistory() => CurrentPage = 2;
+    private void ShowCalibration(PrinterItemViewModel? printer)
+    {
+        if (printer != null) SelectedPrinter = printer;
+        SelectedPrinter ??= Printers.FirstOrDefault(p => p.IsActive) ?? Printers.FirstOrDefault();
+        CurrentPage = 2;
+        LoadSelectedCalibration();
+    }
+
+    [RelayCommand]
+    private void ShowHistory() => CurrentPage = 3;
 
     [RelayCommand]
     private void ShowProfile(PrinterItemViewModel? printer)
@@ -419,6 +449,13 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedPrinterChanged(PrinterItemViewModel? value)
     {
         if (IsProfilePage) LoadSelectedProfile();
+        if (IsCalibrationPage) LoadSelectedCalibration();
+    }
+
+    private void LoadSelectedCalibration()
+    {
+        if (SelectedPrinter == null) Calibration.Clear();
+        else Calibration.Load(SelectedPrinter.Name);
     }
 
     private void LoadSelectedProfile()
@@ -469,7 +506,7 @@ public partial class MainViewModel : ObservableObject
         int held = _printQueue.PendingCount;
         HasHeldJobs = held > 0;
         HeldBanner = held > 0
-            ? $"{held} job ditahan di server. Diambil printer yang slot spooler-nya kosong (maks {PrintManager.MaxSpoolerJobsPerPrinter} job per printer)."
+            ? $"{held} job(s) waiting on the server. A printer takes the next job when it has a free spooler slot (max {PrintManager.MaxSpoolerJobsPerPrinter} jobs per printer)."
             : "";
 
         RaiseStatusChanged();
@@ -496,8 +533,8 @@ public partial class MainViewModel : ObservableObject
     private void ClearHistory()
     {
         var confirm = MessageBox.Show(
-            "Hapus semua riwayat print? Tindakan ini tidak bisa dibatalkan.",
-            "Konfirmasi Clear History", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            "Delete all print history? This cannot be undone.",
+            "Clear history", MessageBoxButton.YesNo, MessageBoxImage.Warning);
 
         if (confirm != MessageBoxResult.Yes) return;
 
