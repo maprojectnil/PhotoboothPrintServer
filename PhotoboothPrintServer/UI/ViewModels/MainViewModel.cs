@@ -65,7 +65,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private Brush _serverStatusBg = UiRes.Get("QueuedBg");
     [ObservableProperty] private string _ipAddress = "-";
     [ObservableProperty] private string _port = "-";
-    [ObservableProperty] private string _apiUrl = "-";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ApiUrlDisplay))] private string _apiUrl = "-";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ApiUrlDisplay)), NotifyPropertyChangedFor(nameof(EyeGlyph))] private bool _isIpHidden;
+    public string ApiUrlDisplay => IsIpHidden ? "http://•••.•••.•••.•••:••••" : ApiUrl;
+    public string EyeGlyph => IsIpHidden ? "\uE7B3" : "\uED1A"; // Segoe MDL2: eye (show) / hide
+    [RelayCommand] private void ToggleIpVisibility() => IsIpHidden = !IsIpHidden;
     [ObservableProperty] private string _mdnsText = "-";
     [ObservableProperty] private Brush _mdnsBrush = UiRes.Get("Muted");
     [ObservableProperty] private bool _serverFailed;

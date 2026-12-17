@@ -22,7 +22,15 @@
               <TextBlock Text="HTTP API server" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </StackPanel>
             <TextBlock Text="Address for tablets" Style="{StaticResource Caption}"/>
-            <TextBlock Text="{Binding ApiUrl}" Style="{StaticResource Mono}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{Binding ApiUrlDisplay}" Style="{StaticResource Mono}" FontSize="15" FontWeight="SemiBold"
+                         TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button Command="{Binding ToggleIpVisibilityCommand}" Style="{StaticResource BtnSecondary}"
+                      Width="30" Height="26" MinWidth="30" Padding="0" Margin="10,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Show / hide address">
+                <TextBlock Text="{Binding EyeGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+              </Button>
+            </StackPanel>
             <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap">
               <Run Text="Auto-discovery (mDNS): "/><Run Text="{Binding MdnsText, Mode=OneWay}" Foreground="{Binding MdnsBrush}"/>
             </TextBlock>
